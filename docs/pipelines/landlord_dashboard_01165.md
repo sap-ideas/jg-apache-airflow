@@ -49,7 +49,6 @@ NOTIFIKASI (_send_report_email, inline di etl_orchestrator.py)
 - Tabel tidak punya kolom `updated_by`, jadi tag audit `NEXUS_AIRFLOW` tidak berlaku.
 - Tabel `custom_menus` dibuat/dikelola di luar repo ini; pipeline hanya UPDATE row yang sudah ada.
 - Template ada di `templates/` (salinan dari folder pengembangan dashboard). Ubah desain di template, bukan di `transform.py`.
-- Tombol download (CSV/Excel/JSON) memakai Blob + `<a download>`; browser memblokirnya kalau halaman ditampilkan di `<iframe sandbox>` tanpa `allow-downloads` (kasus ai.jiwa.app, 2026-12). Karena itu ada tombol **Salin** yang hanya tampil saat halaman berada di dalam iframe: menyalin tabel (tab-separated, mengikuti filter) ke clipboard untuk di-paste ke Excel. Fix permanen: `allow-downloads` di sandbox iframe app.
 - Hasil HTML memakai line ending LF (file lama dari notebook Windows memakai CRLF); tidak berpengaruh di browser.
 
 ## Koneksi / Config
