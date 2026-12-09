@@ -26,7 +26,7 @@ File: `dag_landlord_dashboard_01165.py`
 EXTRACT (extract.py :: extract_income)
   MySQL DWH — daily_est_income_per_store_for_landlord, outlet_code='01165', date >= start.
   Grain date x outlet_name x payment bucket (payment type tak dikenal / NULL -> 'other');
-  income = SUM(subtotal - COALESCE(sales_type_commission, 0)), total_order = SUM(total_order)
+  income = SUM(total_sales - tax_amount - COALESCE(sales_type_commission, 0)), total_order = SUM(total_order)
 
 TRANSFORM (transform.py :: pivot_detail, build_html)
   Pivot 1 baris per (date, outlet_name), kolom per payment bucket, daily_income = jumlah bucket.

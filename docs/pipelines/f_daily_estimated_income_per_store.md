@@ -3,7 +3,7 @@
 Menghitung estimasi uang masuk harian per outlet dari transaksi iSeller Pusat,
 dipecah per payment type (satu baris per date + outlet + payment_type) dengan
 commission masing-masing payment type, untuk keperluan pelaporan ke landlord.
-Nominal yang dibagi ke landlord (`subtotal - sales_type_commission`) tidak disimpan,
+Nominal yang dibagi ke landlord (`total_sales - tax_amount - sales_type_commission`, net sales = `total_amount - total_tax_amount`) tidak disimpan,
 dihitung saat dipakai (mis. oleh `api_landlord_revenue_sharing_00570`).
 
 ## Metadata DAG
@@ -42,7 +42,7 @@ TRANSFORM (transform.py :: build_daily_income_summary)
     total_order (jumlah order unik per payment type; varian nama yang di-merge dijumlah; order split payment
       terhitung sekali di tiap payment type yang dipakai, jadi total_order antar payment type tidak boleh
       dijumlah jadi jumlah order outlet),
-    sales_type_commission = subtotal * COMMISSION_PCT[payment_type] (tidak dibulatkan di kode;
+    sales_type_commission = (total_sales - tax_amount) * COMMISSION_PCT[payment_type]   (basis = net sales, bukan kolom subtotal; subtotal tetap disimpan apa adanya) (tidak dibulatkan di kode;
       kolom DECIMAL(20,4) membatasi 4 desimal. Amount dibulatkan 4 desimal saat kirim ke landlord)
   find_unmapped_payment_types(): payment type tanpa komisi resmi -> warning di log & email
   Payment type baru = tambah entry di PAYMENT_TYPE_MAP & COMMISSION_PCT (tanpa kolom baru)

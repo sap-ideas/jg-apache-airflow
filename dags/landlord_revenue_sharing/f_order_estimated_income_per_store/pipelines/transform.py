@@ -23,7 +23,7 @@ PAYMENT_TYPE_MAP = {
 }
 UNKNOWN_PAYMENT_TYPE = "Unknown"  # raw payment_type NULL
 
-# besaran commission cost per payment type resmi (pct dari subtotal / net sales)
+# besaran commission cost per payment type resmi (pct dari net sales = total_amount - total_tax_amount)
 COMMISSION_PCT = {
     "Cash": 0.0,
     "BRI": 0.0,          # all banks
@@ -66,7 +66,8 @@ def map_payment_type(raw_payment_type):
 def build_order_income(df_raw):
     """One row per order_id + transaction_id with payment type, commission pct and commission rupiah.
 
-    Uang masuk landlord (subtotal - sales_type_commission) sengaja tidak disimpan.
+    Net sales = total_sales - tax_amount (total_amount - total_tax_amount), BUKAN kolom subtotal iSeller.
+    Uang masuk landlord (net sales - sales_type_commission) sengaja tidak disimpan.
     Payment type yang belum ada di COMMISSION_PCT tetap disimpan (komisi 0), lihat find_unmapped_payment_types.
     """
     if df_raw.empty:
@@ -80,7 +81,8 @@ def build_order_income(df_raw):
     df["payment_type"] = df["payment_type_raw"].apply(map_payment_type)
     df["commission_pct"] = df["payment_type"].map(COMMISSION_PCT).fillna(0.0)
     # tidak dibulatkan di kode (kolom DECIMAL(20,4) yang membatasi 4 desimal)
-    df["sales_type_commission"] = df["subtotal"] * df["commission_pct"]
+    # basis komisi = net sales (total_amount - total_tax_amount); kolom subtotal tetap disimpan apa adanya (raw iSeller)
+    df["sales_type_commission"] = (df["total_sales"] - df["tax_amount"]) * df["commission_pct"]
 
     return df[ORDER_COLUMNS].reset_index(drop=True)
 

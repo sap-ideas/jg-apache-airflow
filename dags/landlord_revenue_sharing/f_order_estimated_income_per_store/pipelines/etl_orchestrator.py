@@ -179,7 +179,7 @@ def run_all(config_dw, start_date_str=None, end_date_str=None, load_data_by=DEFA
 
         n_order = int(df_order["order_id"].nunique()) if not df_order.empty else 0
         uang_masuk = (
-            (df_order["subtotal"] - df_order["sales_type_commission"]).sum() if not df_order.empty else 0.0
+            (df_order["total_sales"] - df_order["tax_amount"] - df_order["sales_type_commission"]).sum() if not df_order.empty else 0.0
         )
         stats = {
             "date":                           date_label,
@@ -188,7 +188,7 @@ def run_all(config_dw, start_date_str=None, end_date_str=None, load_data_by=DEFA
             "transactions (extracted)":       f"{len(df_raw):,}",
             "order (distinct order_id)":      f"{n_order:,}",
             "split payment (order)":          f"{n_split:,}",
-            "uang masuk (subtotal - komisi)": f"{uang_masuk:,.4f}",
+            "uang masuk (net sales - komisi)": f"{uang_masuk:,.4f}",
             "validasi vs daily":              "OK",
             f"{TARGET_TABLE} (overwrite -del/+ins)": f"-{deleted:,} / +{inserted:,}",
             "total_time":                     f"{total_elapsed:.1f}s",

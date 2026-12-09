@@ -22,7 +22,7 @@ PAYMENT_TYPE_MAP = {
 }
 UNKNOWN_PAYMENT_TYPE = "Unknown"  # raw payment_type NULL
 
-# besaran commission cost per payment type resmi (pct dari subtotal / net sales)
+# besaran commission cost per payment type resmi (pct dari net sales = total_amount - total_tax_amount)
 COMMISSION_PCT = {
     "Cash": 0.0,
     "BRI": 0.0,          # all banks
@@ -57,7 +57,8 @@ def map_payment_type(raw_payment_type):
 def build_daily_income_summary(df_raw):
     """One row per date + outlet + payment type, with subtotal / tax / total sales / commission.
 
-    Nominal yang dibagi ke landlord (subtotal - sales_type_commission) sengaja tidak disimpan.
+    Net sales = total_sales - tax_amount (total_amount - total_tax_amount), BUKAN kolom subtotal iSeller.
+    Nominal yang dibagi ke landlord (net sales - sales_type_commission) sengaja tidak disimpan.
     total_order = jumlah order unik per payment type (COUNT DISTINCT order_id dari extract, dijumlah kalau
     beberapa raw payment_type map ke payment type yang sama). Order split payment terhitung sekali di tiap
     payment type yang dipakainya, jadi total_order antar payment type tidak boleh dijumlah jadi jumlah order outlet.
@@ -95,7 +96,8 @@ def build_daily_income_summary(df_raw):
 
     pct = result["payment_type"].map(COMMISSION_PCT).fillna(0.0)
     # tidak dibulatkan di kode (kolom DECIMAL(20,4) yang membatasi 4 desimal); Amount dibulatkan 4 desimal saat kirim ke landlord
-    result["sales_type_commission"] = result["subtotal"] * pct
+    # basis komisi = net sales (total_amount - total_tax_amount); kolom subtotal tetap disimpan apa adanya (raw iSeller)
+    result["sales_type_commission"] = (result["total_sales"] - result["tax_amount"]) * pct
 
     return result[SUMMARY_COLUMNS].sort_values(["date", "outlet_code", "payment_type"]).reset_index(drop=True)
 

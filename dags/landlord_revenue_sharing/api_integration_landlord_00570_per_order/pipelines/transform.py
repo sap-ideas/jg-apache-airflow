@@ -17,7 +17,7 @@ def build_payload(df_order: pd.DataFrame, run_timestamp: datetime) -> tuple[pd.D
 
     TransactionNumber = <jilid>_<order_reference>_<PaymentType>_<HHMMSS>   (HHMMSS = jam run WIB, buat revisi)
     Remarks           = <jilid>_<order_reference>_<PaymentType>_<YYYY-MM-DD>_<HHMMSS>
-    Amount            = ROUND(subtotal - sales_type_commission, 4)       (uang masuk penuh; 10% dihitung landlord)
+    Amount            = ROUND(total_sales - tax_amount - sales_type_commission, 4)   (uang masuk penuh = net sales - komisi; 10% dihitung landlord)
     _key              = TransactionNumber tanpa _HHMMSS (kunci guard)
     Baris total_sales = 0 tidak dikirim.
 
@@ -51,7 +51,7 @@ def build_payload(df_order: pd.DataFrame, run_timestamp: datetime) -> tuple[pd.D
         'TotalSales':      est['total_sales'],
         'TotalTax':        est['tax_amount'],
         # dibulatkan 4 desimal hanya di output yang dikirim
-        'Amount':          (est['subtotal'] - est['sales_type_commission']).round(4),
+        'Amount':          (est['total_sales'] - est['tax_amount'] - est['sales_type_commission']).round(4),
         'TransactionNumber': base + '_' + ts_str,
         'Remarks':         base + '_' + est['date'] + '_' + ts_str,
         '_key':            base,

@@ -27,7 +27,7 @@ event menumpuk → gabungan). Tanggal < `MIN_SEND_DATE` (2026-11-23) dibuang. Ru
 |---|---|
 | `TransactionNumber` | `<jilid>_<order_reference>_<PaymentType>_<HHMMSS>` (HHMMSS = jam run WIB; maks 50 char, mall memotong yang lebih panjang) |
 | `TransactionDate` | tanggal transaksi |
-| `Amount` | `ROUND(subtotal - sales_type_commission, 4)` — uang masuk penuh, 10% dihitung landlord |
+| `Amount` | `ROUND(total_sales - tax_amount - sales_type_commission, 4)` — uang masuk penuh, 10% dihitung landlord |
 | `Remarks` | `<jilid>_<order_reference>_<PaymentType>_<YYYY-MM-DD>_<HHMMSS>` |
 
 Baris `total_sales = 0` tidak dikirim. Nomor dobel (split payment dengan payment type sama di 1 order) atau > 50 char → raise sebelum POST.

@@ -4,7 +4,7 @@ Menghitung estimasi uang masuk **per order** dari transaksi iSeller Pusat (satu 
 `order_id` + `transaction_id`; split payment = lebih dari satu baris) dengan commission per payment type,
 ke tabel `order_est_income_for_landlord`. Dipakai landlord yang meminta revenue sharing per order
 (awal: outlet `00570`, lihat DRD 04). Hasilnya divalidasi terhadap `daily_est_income_per_store_for_landlord`
-sebelum di-load. Nominal yang dibagi ke landlord (`subtotal - sales_type_commission`) tidak disimpan.
+sebelum di-load. Nominal yang dibagi ke landlord (`total_sales - tax_amount - sales_type_commission`, net sales = `total_amount - total_tax_amount`) tidak disimpan.
 
 ## Metadata DAG
 
@@ -41,7 +41,7 @@ EXTRACT (extract.py)
 
 TRANSFORM (transform.py)
   build_order_income: map_payment_type (PAYMENT_TYPE_MAP, NULL -> 'Unknown'), commission_pct per baris,
-    sales_type_commission = subtotal * commission_pct (tidak dibulatkan di kode; DECIMAL(20,4))
+    sales_type_commission = (total_sales - tax_amount) * commission_pct   (basis = net sales, bukan kolom subtotal; subtotal tetap disimpan apa adanya) (tidak dibulatkan di kode; DECIMAL(20,4))
   check_duplicates : raise kalau (order_id, transaction_id) dobel di sumber
   validate_vs_daily: jumlah per date + outlet + payment type harus sama dengan tabel daily
     (selisih subtotal / tax_amount / total_sales / sales_type_commission < 0.01, total_order = COUNT DISTINCT order_id);

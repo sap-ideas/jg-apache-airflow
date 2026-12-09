@@ -35,7 +35,7 @@ def transform_sales(df_est_income: pd.DataFrame, run_timestamp: datetime) -> pd.
     Per payment type:
         TotalSales = total_sales
         TotalTax   = tax_amount
-        Amount     = subtotal - sales_type_commission   (est. income shared to landlord)
+        Amount     = (total_sales - tax_amount) - sales_type_commission   (est. income shared to landlord; net sales = total_amount - total_tax_amount)
     Payment types outside SENDABLE_PAYMENT_TYPES and rows with zero sales are dropped.
 
     Args:
@@ -66,7 +66,7 @@ def transform_sales(df_est_income: pd.DataFrame, run_timestamp: datetime) -> pd.
 
     sales['jilid']       = sales['outlet_code'].astype(str)
     sales['date']        = sales['date'].astype(str)
-    sales['est_income']  = sales['subtotal'] - sales['sales_type_commission']
+    sales['est_income']  = sales['total_sales'] - sales['tax_amount'] - sales['sales_type_commission']
 
     final_data = (
         sales
