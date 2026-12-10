@@ -20,6 +20,7 @@ Untuk cara mengelola Airflow Variables & secrets, lihat
 | [iseller_mitra_dwh_summary](./iseller_mitra_dwh_summary.md) | `etl_iseller_mitra_dwh_summary_*` (6 DAG) | Dipicu `etl_iseller_mitra_cleaning`, berurutan items → companywide | Agregasi 6 tabel DWH Mitra H-8 s/d H-1 (pengganti CRON), satu DAG per tabel |
 | [sjw_riders_mapping](./sjw_riders_mapping.md) | `etl_sejutajiwa_riders_ksj_link_mapping` | `0 8 * * *` (08:00) | Mapping rider→hub dari KSJ Link, insert ke MySQL Lake+DWH |
 | [sjw_riders_mapping](./sjw_riders_mapping.md) | `sync_sejutajiwa_riders_hubs_to_postgresql` | Dipicu via Airflow **Asset** (bukan cron) | Sync full-table mapping MySQL → 2 database PostgreSQL |
+| [sjw_riders_nik_mapping](./sjw_riders_nik_mapping.md) | `etl_sejutajiwa_riders_nik_mapping` | `0 7 * * *` (07:00) | Mapping rider_id ↔ NIK dari Excel KSJ di GCS (Power Automate), replace all ke MySQL Lake+DWH |
 | [f_hourly_rider_performance_tito](./f_hourly_rider_performance_tito.md) | `f_hourly_rider_performance_tito` | `0 8 * * *` (08:00) | Performa rider per jam berbasis check-in/out (TI-TO) |
 | [ksj_rider_commission_staging](./ksj_rider_commission_staging.md) | `ksj_rider_commission_staging` | `0 2 * * *` (02:00) | Komisi rider harian/mingguan minggu berjalan → DB KSJ Link **staging** (milik tim tech) |
 | [ksj_rider_commission_production](./ksj_rider_commission_production.md) | `ksj_rider_commission_production` | `0 2 * * *` + Senin `0 18 * * 1` | Komisi rider harian/mingguan minggu berjalan → DB KSJ Link **production** (dibaca rider app) |
