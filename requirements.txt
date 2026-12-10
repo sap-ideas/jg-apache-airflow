@@ -19,3 +19,7 @@ requests>=2.31.0
 
 # Pandas 3 (default di image Airflow 3.4) sengaja di-hold: tetap 2.x
 pandas==2.3.3
+
+# Excel reader (pandas/openpyxl) — sjw_riders_nik_mapping reads the KSJ Excel from GCS.
+# google-cloud-storage already comes with the base image (apache-airflow-providers-google).
+openpyxl==3.1.5

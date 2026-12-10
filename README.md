@@ -82,6 +82,7 @@ repository/
 │   │   └── iseller_mitra_cleaning/     # ETL iSeller Mitra (cleaning duplikat Data Lake + redump DWH)
 │   ├── ksj_rider_operations/
 │   │   ├── sjw_riders_mapping/         # KSJ Link riders↔hubs mapping + sync PostgreSQL
+│   │   ├── sjw_riders_nik_mapping/     # Mapping rider_id↔NIK dari Excel KSJ di GCS
 │   │   ├── f_hourly_rider_performance_tito/  # Performa rider per jam (check-in/out)
 │   │   ├── f_rider_mangkal_summary/    # Deteksi sesi "mangkal" rider
 │   │   └── f_ksj_ondemand_order_summary/  # Summary order on-demand KSJ
