@@ -25,7 +25,7 @@ UNKNOWN_PAYMENT_TYPE = "Unknown"  # raw payment_type NULL
 # besaran commission cost per payment type resmi (pct dari net sales = total_amount - total_tax_amount)
 COMMISSION_PCT = {
     "Cash": 0.0,
-    "BRI": 0.0,          # all banks
+    "BRI": 0.01,         # all banks; MDR 1% (sejak 2026-12-11, sebelumnya 0.0)
     "Go Food": 0.16,
     "Grab Food": 0.15,
     "Grab Dine Out": 0.15,
