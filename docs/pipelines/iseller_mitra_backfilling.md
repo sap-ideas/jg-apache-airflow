@@ -6,7 +6,7 @@ ada redump DWH.
 
 Beda dengan [`iseller_mitra_fulfillment`](./iseller_mitra_fulfillment.md): fulfillment hanya memperbaiki order yang
 sudah ada di header dengan `fulfillment_status = 'none'`. Backfilling ini mengisi order yang belum punya header sama sekali.
-Tabel summary DWH tidak disentuh langsung: DWH H-8 s/d H-1 diisi ulang oleh 6 DAG DWH di akhir rantai harian ([`iseller_mitra_dwh_summary.md`](./iseller_mitra_dwh_summary.md)).
+Tabel summary DWH tidak disentuh langsung: DWH H-8 s/d H-1 diisi ulang oleh 7 DAG DWH di akhir rantai harian ([`iseller_mitra_dwh_summary.md`](./iseller_mitra_dwh_summary.md)).
 
 **Urutan dengan DAG lain** (sejak 2026-11-18): tanpa jadwal. Dipicu `etl_iseller_mitra_ingestion` setelah ingestion sukses, lalu memicu `etl_iseller_mitra_fulfillment` apa pun hasilnya (conf `dl_changed`: ada order / details baru, atau DAG ini gagal → cleaning ikut cek H-8 s/d H-1). DAG ini menulis H-8 s/d H-7, jadi tidak beririsan dengan ingest harian. Detail: [`iseller_mitra_dwh_summary.md`](./iseller_mitra_dwh_summary.md).
 

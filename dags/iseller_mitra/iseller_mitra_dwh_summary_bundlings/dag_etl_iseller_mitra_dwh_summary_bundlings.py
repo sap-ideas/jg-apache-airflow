@@ -1,5 +1,5 @@
 """
-DAG: ETL iSeller Mitra - DWH summary 2/6: daily_bundling_summary_iseller_pusat (sources='iseller_mitra')
+DAG: ETL iSeller Mitra - DWH summary 2/7: daily_bundling_summary_iseller_pusat (sources='iseller_mitra')
 
 Tanpa jadwal. Rantai harian: etl_iseller_mitra_dwh_summary_items -> DAG ini (H-8 s/d H-1)
 -> etl_iseller_mitra_dwh_summary_transactions. Alur lengkap: plugins/common/mitra_chain.py.
@@ -49,7 +49,7 @@ default_args = {
 with DAG(
     dag_id=DWH_BUNDLINGS,
     default_args=default_args,
-    description="ETL iSeller Mitra DWH 2/6: daily_bundling_summary_iseller_pusat (dipicu rantai harian, tanpa jadwal)",
+    description="ETL iSeller Mitra DWH 2/7: daily_bundling_summary_iseller_pusat (dipicu rantai harian, tanpa jadwal)",
     schedule=None,
     start_date=datetime(2026, 1, 1, tzinfo=LOCAL_TZ),
     catchup=False,

@@ -1,5 +1,5 @@
 """
-ETL DWH iSeller Mitra 1/6: daily_items_summary_iseller_pusat (baris sources='iseller_mitra').
+ETL DWH iSeller Mitra 1/7: daily_items_summary_iseller_pusat (baris sources='iseller_mitra').
 
   1. Extract details + headers dari Data Lake
   2. Transform: merge + agregasi
@@ -19,7 +19,7 @@ from load import OWNED_WHERE, SUMMARY_COLS, TABLE_NAME, load_items
 
 def run_all(start_date, end_date, config_dw, dry_run=False, notify_failure=True):
     print("=" * 65)
-    print(f"  [1/6] {TABLE_NAME} (iseller_mitra): {start_date} s/d {end_date}" + ("  [DRY RUN]" if dry_run else ""))
+    print(f"  [1/7] {TABLE_NAME} (iseller_mitra): {start_date} s/d {end_date}" + ("  [DRY RUN]" if dry_run else ""))
     print("=" * 65)
     t0 = time.time()
     try:

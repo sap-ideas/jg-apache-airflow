@@ -24,7 +24,7 @@ from common.teams_powerautomate_report import (
 
 logger = logging.getLogger(__name__)
 
-CARD_TITLE = "iSeller Pusat — Unfulfilled orders & DWH"
+CARD_TITLE = "iSeller Pusat — Unfulfilled orders (Data Lake)"
 
 
 def _get_webhook_url() -> str | None:
@@ -91,7 +91,7 @@ def send_teams_pusat_all_fulfilled(
             "items": [
                 text_block("All clear — no unfulfilled orders", weight="Bolder"),
                 text_block(
-                    "Every order in the Data Lake is fulfilled. DWH summary was not updated (not needed).",
+                    "Every order in the Data Lake is fulfilled. Data Lake unchanged.",
                     is_subtle=True,
                     spacing="Small",
                 ),
@@ -139,7 +139,7 @@ def send_teams_pusat_hub_sync_required(
                 text_block("Action required — orders still unfulfilled", weight="Bolder"),
                 text_block(
                     "Data was pulled from the iSeller API, but no orders moved to fulfilled (0 fulfilled). "
-                    "The pipeline stopped; DWH was not updated.",
+                    "The pipeline stopped; Data Lake unchanged.",
                     spacing="Small",
                 ),
                 text_block(
@@ -210,7 +210,7 @@ def send_teams_pusat_token_expired(
             "items": [
                 text_block("Stopped — API token expired", weight="Bolder"),
                 text_block(
-                    "access_token_pusat is expired. Unfulfilled orders could not be processed; DWH was not updated. "
+                    "access_token_pusat is expired. Unfulfilled orders could not be processed. "
                     "Refresh the token in the environment and re-run.",
                     spacing="Small",
                 ),
@@ -258,7 +258,7 @@ def send_teams_pusat_missing_access_token(
                 text_block("Stopped — access_token_pusat not set", weight="Bolder"),
                 text_block(
                     "Environment variable access_token_pusat is missing or empty on the worker. "
-                    "Backfill cannot run; DWH was not updated. Set it in .env / Compose and restart services.",
+                    "Backfill cannot run. Set it in .env / Compose and restart services.",
                     spacing="Small",
                 ),
             ],
@@ -292,7 +292,7 @@ def send_teams_pusat_backfill_failed(
             "items": [
                 text_block(f"Stopped — backfill failed: {error_type}", weight="Bolder"),
                 text_block(
-                    "Backfill step raised an exception. DWH was not updated. Check task logs for full traceback.",
+                    "Backfill step raised an exception. Check task logs for full traceback.",
                     spacing="Small",
                 ),
                 text_block("Log detail:", weight="Bolder", size="Small", spacing="Medium"),
@@ -302,68 +302,6 @@ def send_teams_pusat_backfill_failed(
         text_block("", spacing="Medium"),
         _meta_facts(dag_id, run_id, executed_at_display),
     ]
-    _post_card(body, webhook_url)
-
-
-def send_teams_pusat_completed(
-    *,
-    period_start: str,
-    period_end: str,
-    backfill_stats: dict[str, Any],
-    results: dict[str, Any],
-    dag_id: str,
-    run_id: str,
-    executed_at_display: str,
-    webhook_url: str | None = None,
-) -> None:
-    """After full run (or run_mode=dwh_only, where backfill_stats is empty)."""
-    if backfill_stats:
-        status_lines = [text_block("Backfill fulfillment finished. Summary is shown below.", is_subtle=True, spacing="Small")]
-        detail_blocks = _backfill_summary_blocks(backfill_stats)
-    else:
-        ok = sum(1 for r in results.values() if r.get("status") == "SUCCESS")
-        status_lines = [
-            text_block(
-                "Data Lake check skipped (run_mode=dwh_only). DWH summary tables were redumped directly.",
-                is_subtle=True,
-                spacing="Small",
-            ),
-            text_block(f"DWH tables: {ok}/{len(results)} SUCCESS", weight="Bolder", spacing="Small"),
-        ]
-        detail_blocks = []
-
-    failed = {name: r for name, r in results.items() if r.get("status") != "SUCCESS"}
-    if failed:
-        title = f"ETL finished with errors — {len(failed)}/{len(results)} DWH tables FAILED"
-        status_lines.append(text_block(
-            "The task is marked failed. Fix the cause, then re-run the DAG with run_mode=dwh_only.",
-            weight="Bolder", spacing="Small",
-        ))
-        failed_blocks = section_column_table(
-            section_title="Failed DWH tables",
-            column_headers=["Table", "Error"],
-            column_horizontal_alignments=["Left", "Left"],
-            rows=[[name, (str(r.get("error") or "")).strip()[:300] or "(no message)"] for name, r in failed.items()],
-            empty_message="—",
-        )
-    else:
-        title, failed_blocks = "ETL completed", []
-
-    body: list[dict[str, Any]] = [
-        text_block(CARD_TITLE, weight="Bolder", size="Large"),
-        text_block(f"Period: {_period_line(period_start, period_end)}", is_subtle=True, spacing="None"),
-        {
-            "type": "Container",
-            "style": "attention" if failed else "good",
-            "bleed": True,
-            "spacing": "Medium",
-            "items": [text_block(title, weight="Bolder"), *status_lines],
-        },
-    ]
-    body.extend(failed_blocks)
-    body.extend(detail_blocks)
-    body.append(text_block("", spacing="Medium"))
-    body.append(_meta_facts(dag_id, run_id, executed_at_display))
     _post_card(body, webhook_url)
 
 
@@ -386,9 +324,9 @@ def send_teams_pusat_datalake_only(
             "bleed": True,
             "spacing": "Medium",
             "items": [
-                text_block("Data Lake updated — DWH not touched", weight="Bolder"),
+                text_block("Data Lake updated", weight="Bolder"),
                 text_block(
-                    "Run mode datalake_only: backfill fulfillment finished, DWH summary tables were intentionally skipped.",
+                    "Backfill fulfillment finished. DWH summary tables are redumped by the etl_iseller_pusat_dwh_summary_* DAGs triggered next.",
                     is_subtle=True,
                     spacing="Small",
                 ),

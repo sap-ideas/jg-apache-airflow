@@ -2,7 +2,7 @@
 
 Sumbernya daily_transaction_summary_iseller_pusat, jadi harus jalan SETELAH pipeline_daily_transactions.
 Hanya menyentuh baris datasource='ISELLER' AND ownership_model='MITRA'. Sisanya dipegang pipeline pusat
-(iseller_pusat_fulfillment/pipelines/pipeline_daily_companywide.py memakai kondisi kebalikannya),
+(etl_iseller_pusat_dwh_summary_companywide memakai kondisi kebalikannya),
 jadi tidak ada baris yang ditulis oleh dua pipeline.
 """
 

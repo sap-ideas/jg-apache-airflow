@@ -3,7 +3,7 @@
 Menarik order **hari ini** (00:00 WIB s/d sekarang) dari API iSeller Pusat tiap jam **06:00–21:00 WIB** dan memperbarui dua
 tabel khusus di Data Lake yang hanya berisi **data hari ini**: `transactions_iseller_pusat_intraday` (header) dan
 `transactions_items_iseller_pusat_intraday` (details). Tujuannya data semi real-time untuk analisis di hari H tanpa menunggu
-ingest H-1 + fulfillment 09:00 besoknya. Data kemarin dihapus otomatis di run pertama hari berikutnya.
+rantai harian Pusat (ingestion 04:30 + fulfillment) besoknya. Data kemarin dihapus otomatis di run pertama hari berikutnya.
 
 **Tabel Data Lake utama (`transactions_iseller_pusat*`) dan DWH tidak disentuh.** SOP "order closed tidak berubah" tetap
 berlaku di sana; tabel intraday adalah salinan kerja yang boleh berubah mengikuti API.

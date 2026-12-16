@@ -7,7 +7,7 @@ Pipeline-nya sama dengan [`iseller_mitra_backfilling`](./iseller_mitra_backfilli
 bedanya hanya jendela tanggal. Ingestion menulis **H-1**, backfilling menulis **H-8 s/d H-7**.
 
 **Urutan dengan DAG lain** (sejak 2026-11-18): satu-satunya DAG terjadwal di rantai harian Mitra. Sukses → memicu
-`etl_iseller_mitra_backfilling`, lalu fulfillment, cleaning, dan 6 DAG DWH. **Gagal → rantai berhenti**; rerun manual
+`etl_iseller_mitra_backfilling`, lalu fulfillment, cleaning, dan 7 DAG DWH. **Gagal → rantai berhenti**; rerun manual
 dengan `trigger_next` dicentang untuk menjalankan seluruh rantai. Detail: [`iseller_mitra_dwh_summary.md`](./iseller_mitra_dwh_summary.md).
 
 ## Metadata DAG

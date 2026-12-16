@@ -10,7 +10,8 @@ Flow:
   6. Email + Teams. Kalau ada panggilan API yang tetap gagal: data yang berhasil TETAP di-load, lalu task digagalkan
      supaya Airflow retry (aman: run ulang hanya memasukkan order yang belum ada).
 
-Tidak ada step DWH: tabel summary DWH diperbarui oleh etl_iseller_pusat_fulfillment (09:00, window 9 hari).
+Tidak ada step DWH: tabel summary DWH diperbarui rantai harian Pusat (ingestion 04:30 -> fulfillment -> DWH, window H-8 s/d H-1),
+yang menangkap order hasil backfilling ini di run pagi yang sama.
 """
 
 import os
