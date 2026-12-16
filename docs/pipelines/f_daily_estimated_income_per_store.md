@@ -3,7 +3,7 @@
 Menghitung estimasi uang masuk harian per outlet dari transaksi iSeller Pusat,
 dipecah per payment type (satu baris per date + outlet + payment_type) dengan
 commission masing-masing payment type, untuk keperluan pelaporan ke landlord.
-Nominal yang dibagi ke landlord (`total_sales - tax_amount - sales_type_commission`, net sales = `total_amount - total_tax_amount`) tidak disimpan,
+Uang masuk / nominal yang dibagi ke landlord (`total_sales - sales_type_commission` sejak 2026-12-14; sebelumnya `total_sales - tax_amount - sales_type_commission`; basis komisi tetap net sales = `total_amount - total_tax_amount`) tidak disimpan,
 dihitung saat dipakai (mis. oleh `api_landlord_revenue_sharing_00570`).
 
 ## Metadata DAG
@@ -30,7 +30,8 @@ EXTRACT (extract.py :: extract_transactions)
   MySQL Data Lake — transactions_iseller_pusat, filter outlet_code IN OUTLET_CODES
   ('00570', '00989'), fulfillment_status='fulfilled', status='completed',
   payment_status='paid', transactions_status='success'; aggregate
-  total_amount/total_tax_amount/subtotal + COUNT(DISTINCT order_id) (total_order) per date+outlet+payment_type
+  total_amount/total_tax_amount/subtotal + COUNT(DISTINCT order_id) (total_order) per date+outlet+payment_type,
+  plus net_sales_mdr = SUM net sales transaksi dengan total_amount >= MDR_THRESHOLD_TOTAL_SALES (bantu hitung komisi, tidak di-load)
   (header = 1 baris per transaksi, order split payment punya >1 baris, jadi order dihitung DISTINCT)
 
 TRANSFORM (transform.py :: build_daily_income_summary)
@@ -44,6 +45,8 @@ TRANSFORM (transform.py :: build_daily_income_summary)
       dijumlah jadi jumlah order outlet),
     sales_type_commission = (total_sales - tax_amount) * COMMISSION_PCT[payment_type]   (basis = net sales, bukan kolom subtotal; subtotal tetap disimpan apa adanya) (tidak dibulatkan di kode;
       kolom DECIMAL(20,4) membatasi 4 desimal. Amount dibulatkan 4 desimal saat kirim ke landlord)
+    MDR threshold (sejak 2026-12-14, rule FinOps): payment type di MDR_THRESHOLD_PAYMENT_TYPES (iSeller QRIS) basis komisinya
+      hanya net sales transaksi dengan total_amount >= MDR_THRESHOLD_TOTAL_SALES (100.000, inklusif) = net_sales_mdr
   find_unmapped_payment_types(): payment type tanpa komisi resmi -> warning di log & email
   Payment type baru = tambah entry di PAYMENT_TYPE_MAP & COMMISSION_PCT (tanpa kolom baru)
 

@@ -31,7 +31,8 @@ def extract_income(config_dw, start_date):
                 ELSE 'other'
             END AS bucket,
             SUM(total_order) AS total_order,
-            SUM(total_sales - tax_amount - COALESCE(sales_type_commission, 0)) AS income
+            -- uang masuk = total_sales - komisi (sejak 2026-12-14; sebelumnya total_sales - tax_amount - komisi)
+            SUM(total_sales - COALESCE(sales_type_commission, 0)) AS income
         FROM daily_est_income_per_store_for_landlord
         WHERE outlet_code = '{OUTLET_CODE}'
             AND `date` >= '{start_date}'

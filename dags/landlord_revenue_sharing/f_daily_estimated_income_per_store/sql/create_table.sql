@@ -8,7 +8,8 @@
 --
 -- Format long: satu baris per date + outlet + payment_type.
 -- Payment type baru TIDAK perlu kolom baru (cukup entry di transform.py).
--- Nominal yang dibagi ke landlord = (total_sales - tax_amount) - sales_type_commission
+-- Nominal yang dibagi ke landlord (uang masuk) = total_sales - sales_type_commission (sejak 2026-12-14;
+-- sebelumnya (total_sales - tax_amount) - sales_type_commission). Basis komisi tetap net sales.
 -- (net sales = total_amount - total_tax_amount; kolom subtotal = raw iSeller, bukan basis lagi sejak 2026-12-09)
 -- (dihitung saat dipakai, tidak disimpan).
 --
