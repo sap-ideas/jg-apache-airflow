@@ -3,6 +3,7 @@
 import pandas as pd
 
 from common.db_helpers import get_connection
+from transform import MDR_THRESHOLD_TOTAL_SALES
 
 # outlet yang mau dihitung uang masuknya
 OUTLET_CODES = ["00570", "00989", "01165"]
@@ -28,6 +29,8 @@ def extract_transactions(config_dw, target_date_str):
             SUM(total_amount) AS total_amount,
             SUM(total_tax_amount) AS total_tax_amount,
             SUM(subtotal) AS subtotal,
+            SUM(CASE WHEN total_amount >= {MDR_THRESHOLD_TOTAL_SALES}
+                     THEN total_amount - total_tax_amount ELSE 0 END) AS net_sales_mdr,
             COUNT(DISTINCT order_id) AS total_order
         FROM transactions_iseller_pusat
         WHERE DATE_FORMAT(transaction_date, '%Y-%m-%d') = '{target_date_str}'

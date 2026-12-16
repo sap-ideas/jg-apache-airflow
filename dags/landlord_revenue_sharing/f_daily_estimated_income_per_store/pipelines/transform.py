@@ -30,12 +30,17 @@ COMMISSION_PCT = {
     "Grab Food": 0.15,
     "Grab Dine Out": 0.15,
     "Shopee Food": 0.15,
-    "Tokopedia Go": 0.07,
-    "Jiwa+": 0.0,
+    "Tokopedia Go": 0.0,  # sejak 2026-12-14 (rule FinOps), sebelumnya 0.07
+    "Jiwa+": 0.02,        # sejak 2026-12-14 (rule FinOps), sebelumnya 0.0
     "iSeller QRIS": 0.007,
     "Mandiri QRIS": 0.0,
     "QPON": 0.05,
 }
+
+# MDR iSeller QRIS hanya untuk transaksi dengan total_sales (total_amount) >= batas ini (rule FinOps 2026-12-14).
+# HARUS identik di f_daily_estimated_income_per_store & f_order_estimated_income_per_store (validate_vs_daily).
+MDR_THRESHOLD_PAYMENT_TYPES = ["iSeller QRIS"]
+MDR_THRESHOLD_TOTAL_SALES = 100000
 
 SUMMARY_COLUMNS = [
     "date", "outlet_code", "outlet_name", "payment_type",
@@ -58,7 +63,8 @@ def build_daily_income_summary(df_raw):
     """One row per date + outlet + payment type, with subtotal / tax / total sales / commission.
 
     Net sales = total_sales - tax_amount (total_amount - total_tax_amount), BUKAN kolom subtotal iSeller.
-    Nominal yang dibagi ke landlord (net sales - sales_type_commission) sengaja tidak disimpan.
+    Nominal yang dibagi ke landlord / uang masuk (total_sales - sales_type_commission, sejak 2026-12-14)
+    sengaja tidak disimpan. Basis komisi tetap net sales.
     total_order = jumlah order unik per payment type (COUNT DISTINCT order_id dari extract, dijumlah kalau
     beberapa raw payment_type map ke payment type yang sama). Order split payment terhitung sekali di tiap
     payment type yang dipakainya, jadi total_order antar payment type tidak boleh dijumlah jadi jumlah order outlet.
@@ -76,7 +82,7 @@ def build_daily_income_summary(df_raw):
 
     df = df_raw.copy()
     # MySQL SUM() balik sebagai Decimal -> float supaya bisa dikali pct
-    for col in ("total_amount", "total_tax_amount", "subtotal"):
+    for col in ("total_amount", "total_tax_amount", "subtotal", "net_sales_mdr"):
         df[col] = pd.to_numeric(df[col]).astype(float)
     df["total_order"] = pd.to_numeric(df["total_order"]).astype(int)
 
@@ -91,13 +97,17 @@ def build_daily_income_summary(df_raw):
              subtotal=("subtotal", "sum"),
              tax_amount=("total_tax_amount", "sum"),
              total_sales=("total_amount", "sum"),
-             total_order=("total_order", "sum"))
+             total_order=("total_order", "sum"),
+             net_sales_mdr=("net_sales_mdr", "sum"))  # bantu hitung komisi MDR threshold, tidak di-load
     )
 
     pct = result["payment_type"].map(COMMISSION_PCT).fillna(0.0)
     # tidak dibulatkan di kode (kolom DECIMAL(20,4) yang membatasi 4 desimal); Amount dibulatkan 4 desimal saat kirim ke landlord
     # basis komisi = net sales (total_amount - total_tax_amount); kolom subtotal tetap disimpan apa adanya (raw iSeller)
-    result["sales_type_commission"] = (result["total_sales"] - result["tax_amount"]) * pct
+    # payment type di MDR_THRESHOLD_PAYMENT_TYPES: komisi hanya dari net sales transaksi total_sales >= MDR_THRESHOLD_TOTAL_SALES
+    net_sales = result["total_sales"] - result["tax_amount"]
+    net_sales_basis = net_sales.where(~result["payment_type"].isin(MDR_THRESHOLD_PAYMENT_TYPES), result["net_sales_mdr"])
+    result["sales_type_commission"] = net_sales_basis * pct
 
     return result[SUMMARY_COLUMNS].sort_values(["date", "outlet_code", "payment_type"]).reset_index(drop=True)
 

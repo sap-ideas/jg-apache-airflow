@@ -4,7 +4,7 @@ Menghitung estimasi uang masuk **per order** dari transaksi iSeller Pusat (satu 
 `order_id` + `transaction_id`; split payment = lebih dari satu baris) dengan commission per payment type,
 ke tabel `order_est_income_for_landlord`. Dipakai landlord yang meminta revenue sharing per order
 (awal: outlet `00570`, lihat DRD 04). Hasilnya divalidasi terhadap `daily_est_income_per_store_for_landlord`
-sebelum di-load. Nominal yang dibagi ke landlord (`total_sales - tax_amount - sales_type_commission`, net sales = `total_amount - total_tax_amount`) tidak disimpan.
+sebelum di-load. Uang masuk / nominal yang dibagi ke landlord (`total_sales - sales_type_commission` sejak 2026-12-14; sebelumnya `total_sales - tax_amount - sales_type_commission`; basis komisi tetap net sales = `total_amount - total_tax_amount`) tidak disimpan.
 
 ## Metadata DAG
 
@@ -42,6 +42,8 @@ EXTRACT (extract.py)
 TRANSFORM (transform.py)
   build_order_income: map_payment_type (PAYMENT_TYPE_MAP, NULL -> 'Unknown'), commission_pct per baris,
     sales_type_commission = (total_sales - tax_amount) * commission_pct   (basis = net sales, bukan kolom subtotal; subtotal tetap disimpan apa adanya) (tidak dibulatkan di kode; DECIMAL(20,4))
+    MDR threshold (sejak 2026-12-14, rule FinOps): payment type di MDR_THRESHOLD_PAYMENT_TYPES (iSeller QRIS) dengan
+      total_sales < MDR_THRESHOLD_TOTAL_SALES (100.000) -> commission_pct 0 (konstanta HARUS identik dengan DAG daily)
   check_duplicates : raise kalau (order_id, transaction_id) dobel di sumber
   validate_vs_daily: jumlah per date + outlet + payment type harus sama dengan tabel daily
     (selisih subtotal / tax_amount / total_sales / sales_type_commission < 0.01, total_order = COUNT DISTINCT order_id);

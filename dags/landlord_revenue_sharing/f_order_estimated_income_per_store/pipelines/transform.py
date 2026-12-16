@@ -31,12 +31,17 @@ COMMISSION_PCT = {
     "Grab Food": 0.15,
     "Grab Dine Out": 0.15,
     "Shopee Food": 0.15,
-    "Tokopedia Go": 0.07,
-    "Jiwa+": 0.0,
+    "Tokopedia Go": 0.0,  # sejak 2026-12-14 (rule FinOps), sebelumnya 0.07
+    "Jiwa+": 0.02,        # sejak 2026-12-14 (rule FinOps), sebelumnya 0.0
     "iSeller QRIS": 0.007,
     "Mandiri QRIS": 0.0,
     "QPON": 0.05,
 }
+
+# MDR iSeller QRIS hanya untuk transaksi dengan total_sales (total_amount) >= batas ini (rule FinOps 2026-12-14).
+# HARUS identik di f_daily_estimated_income_per_store & f_order_estimated_income_per_store (validate_vs_daily).
+MDR_THRESHOLD_PAYMENT_TYPES = ["iSeller QRIS"]
+MDR_THRESHOLD_TOTAL_SALES = 100000
 
 # kolom final sesuai urutan di table (di luar load_data_at & load_data_by)
 ORDER_COLUMNS = [
@@ -67,7 +72,8 @@ def build_order_income(df_raw):
     """One row per order_id + transaction_id with payment type, commission pct and commission rupiah.
 
     Net sales = total_sales - tax_amount (total_amount - total_tax_amount), BUKAN kolom subtotal iSeller.
-    Uang masuk landlord (net sales - sales_type_commission) sengaja tidak disimpan.
+    Uang masuk landlord (total_sales - sales_type_commission, sejak 2026-12-14) sengaja tidak disimpan.
+    Basis komisi tetap net sales.
     Payment type yang belum ada di COMMISSION_PCT tetap disimpan (komisi 0), lihat find_unmapped_payment_types.
     """
     if df_raw.empty:
@@ -80,6 +86,9 @@ def build_order_income(df_raw):
 
     df["payment_type"] = df["payment_type_raw"].apply(map_payment_type)
     df["commission_pct"] = df["payment_type"].map(COMMISSION_PCT).fillna(0.0)
+    # MDR threshold: transaksi di bawah batas tidak kena komisi (commission_pct 0)
+    below_threshold = df["payment_type"].isin(MDR_THRESHOLD_PAYMENT_TYPES) & (df["total_sales"] < MDR_THRESHOLD_TOTAL_SALES)
+    df.loc[below_threshold, "commission_pct"] = 0.0
     # tidak dibulatkan di kode (kolom DECIMAL(20,4) yang membatasi 4 desimal)
     # basis komisi = net sales (total_amount - total_tax_amount); kolom subtotal tetap disimpan apa adanya (raw iSeller)
     df["sales_type_commission"] = (df["total_sales"] - df["tax_amount"]) * df["commission_pct"]
