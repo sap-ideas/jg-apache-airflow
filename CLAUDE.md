@@ -77,11 +77,14 @@ Lihat `plugins/common/pipeline_loader.py` untuk penjelasan lengkap.
   dikendalikan kode Python biasa di dalam `etl_orchestrator.run_all()`, bukan oleh
   graf task Airflow (`>>`). DAG hanya punya satu `PythonOperator` yang memanggil
   `run_all()`. Pengecualian: `sjw_riders_mapping` (2 task berantai),
-  rantai harian iSeller Mitra (ingestion → backfilling → fulfillment → cleaning → 6 DAG
+  rantai harian iSeller Mitra (ingestion → backfilling → fulfillment → cleaning → 7 DAG
   `etl_iseller_mitra_dwh_summary_*`: `run_pipeline` → `next_conf` → `trigger_<DAG berikutnya>`, plus
   `status_akhir`; dipasang lewat `common.mitra_chain.add_chain_tasks`, hanya ingestion yang terjadwal,
   run hasil trigger bertipe `operator_triggered` dan memakai window dari conf — lihat
-  [`docs/pipelines/iseller_mitra_dwh_summary.md`](docs/pipelines/iseller_mitra_dwh_summary.md)), dan
+  [`docs/pipelines/iseller_mitra_dwh_summary.md`](docs/pipelines/iseller_mitra_dwh_summary.md)), rantai
+  harian iSeller Pusat (ingestion 04:30 → fulfillment → DWH apps Jiwa+ → 8 DAG `etl_iseller_pusat_dwh_summary_*`,
+  helper yang sama; fulfillment juga terjadwal 08:30 — lihat
+  [`docs/pipelines/iseller_pusat_dwh_summary.md`](docs/pipelines/iseller_pusat_dwh_summary.md)), dan
   `maintenance_log_cleanup` (7 task). Jangan buat DAG multi-task baru kecuali ada
   alasan sekuat itu.
 - **Airflow 3: task tidak boleh akses metadata DB Airflow** (`create_session`, `DagRun.find`,

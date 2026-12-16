@@ -1,11 +1,12 @@
 """
-Bagian bersama 6 DAG agregasi DWH iSeller Mitra (etl_iseller_mitra_dwh_summary_*).
+Bagian bersama DAG agregasi DWH iSeller Mitra (etl_iseller_mitra_dwh_summary_*) dan iSeller Pusat
+(etl_iseller_pusat_dwh_summary_*).
 
 - OUTLET_MAPPING_SQL: subquery mapping outlet, sama persis dengan pipeline re-dump di
   iseller_mitra_cleaning/pipelines/pipeline_daily_*.py.
 - replace_rows: DELETE window + INSERT dalam SATU transaksi (gagal di tengah -> baris lama utuh).
 - compare_rows: dry_run, bandingkan hasil hitung dengan isi DWH sekarang per tanggal, tanpa menulis.
-- send_report_email: email sukses / gagal per tabel.
+- send_report_email: email sukses / gagal per tabel (label "Mitra" / "Pusat").
 """
 
 import logging
@@ -133,18 +134,18 @@ def compare_rows(config_dw, table, df, start_date, end_date, owned_where, sum_co
     return {"dry_run": True, "mismatch_dates": mismatch, "missing_columns": missing_cols}
 
 
-def send_report_email(table, start_date, end_date, result=None, error=None):
+def send_report_email(table, start_date, end_date, result=None, error=None, label="Mitra"):
     """Email sukses (result) atau gagal (error). Gagal kirim email tidak boleh menggagalkan task."""
     try:
         if error is not None:
-            subject = f"[FAILED] DWH Mitra - {table} ({start_date} s/d {end_date})"
-            title, color = f"DWH Mitra {table} - FAILED", "#dc3545"
+            subject = f"[FAILED] DWH {label} - {table} ({start_date} s/d {end_date})"
+            title, color = f"DWH {label} {table} - FAILED", "#dc3545"
             body = (f'<p>DWH <strong>tidak berubah</strong> (DELETE + INSERT satu transaksi, di-rollback).</p>'
                     f'<p><strong>Error:</strong> <code>{type(error).__name__}: {str(error)[:1000]}</code></p>'
                     f'<p>Rerun: trigger manual DAG tabel ini dengan window yang sama.</p>')
         else:
-            subject = f"[OK] DWH Mitra - {table} ({start_date} s/d {end_date})"
-            title, color = f"DWH Mitra {table} - Completed", "#28a745"
+            subject = f"[OK] DWH {label} - {table} ({start_date} s/d {end_date})"
+            title, color = f"DWH {label} {table} - Completed", "#28a745"
             rows = [("Deleted", f"{result['deleted']:,}"), ("Inserted", f"{result['inserted']:,}"),
                     ("Durasi", f"{result['seconds']:,.1f} detik")]
             rows += [(f"{c} before → after", f"{result['before'][c]:,.0f} → {result['after'][c]:,.0f}")
@@ -156,7 +157,7 @@ def send_report_email(table, start_date, end_date, result=None, error=None):
         msg = MIMEText(f"""\
         <html><body style="font-family:Arial,sans-serif;color:#333;line-height:1.6;">
             <h2 style="color:{color};">{title}</h2>
-            <p>Periode: <strong>{start_date}</strong> s/d <strong>{end_date}</strong> (sources iSeller Mitra)</p>
+            <p>Periode: <strong>{start_date}</strong> s/d <strong>{end_date}</strong> (iSeller {label})</p>
             {body}
             <p style="color:#888;font-size:12px;">Best Regards,<br><strong>DatO</strong> ( Data autOmation )</p>
         </body></html>""", 'html')
@@ -171,4 +172,4 @@ def send_report_email(table, start_date, end_date, result=None, error=None):
             server.sendmail(SENDER_EMAIL, RECEIVER_EMAIL, msg.as_string())
         print(f"  Email sent: {subject}")
     except Exception as e:
-        logger.warning("Email DWH Mitra %s gagal dikirim: %s: %s", table, type(e).__name__, e)
+        logger.warning("Email DWH %s %s gagal dikirim: %s: %s", label, table, type(e).__name__, e)

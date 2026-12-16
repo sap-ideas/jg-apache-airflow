@@ -1,15 +1,23 @@
 """
-Rantai harian iSeller Mitra. Hanya ingestion yang punya jadwal (06:00 WIB); DAG lain jalan
-begitu DAG sebelumnya selesai:
+Rantai harian iSeller Mitra dan iSeller Pusat. DAG tanpa jadwal jalan begitu DAG sebelumnya selesai.
 
+Mitra (ingestion terjadwal 06:00 WIB):
   ingestion (H-1) -> backfilling (H-8..H-7) -> fulfillment (H-8..H-1)
     -> cleaning (H-1, atau H-8..H-1 kalau backfilling/fulfillment mengubah order; mode datalake_only)
-    -> DWH items -> bundlings -> transactions -> hourly -> sales_type -> companywide (H-8..H-1)
+    -> DWH items -> bundlings -> transactions -> hourly -> sales_type -> companywide
+    -> hourly_companywide (H-8..H-1)
+
+Pusat (ingestion terjadwal 04:30 WIB; backfilling 01:50 berdiri sendiri, tidak masuk rantai):
+  ingestion (H-1) -> fulfillment (H-8..H-1) -> DWH apps Jiwa+
+    -> DWH items -> bundlings -> transactions -> hourly -> sales_type -> items_sales_type
+    -> companywide -> hourly_companywide (H-8..H-1)
+  Fulfillment juga terjadwal 08:30 WIB: memicu DWH items hanya kalau ada order yang jadi fulfilled.
 
 Aturan:
 - Ingestion gagal -> rantai berhenti (tidak ada data baru untuk diproses).
-- DAG lain gagal -> rantai tetap lanjut. Pengecualian: companywide dilewati kalau DWH transactions
-  gagal di rantai yang sama (companywide menyalin tabel transactions).
+- DAG lain gagal -> rantai tetap lanjut. Pengecualian (SKIP_IF_FAILED): companywide dilewati kalau DWH
+  transactions gagal di rantai yang sama, hourly_companywide dilewati kalau DWH hourly gagal (keduanya
+  menyalin tabel tersebut).
 - Run manual hanya memicu DAG berikutnya kalau param trigger_next dicentang. dry_run tidak pernah memicu.
 
 Task tiap DAG di rantai: run_pipeline -> next_conf -> trigger_<dag berikutnya>, plus status_akhir.
@@ -46,6 +54,27 @@ DWH_TRANSACTIONS = "etl_iseller_mitra_dwh_summary_transactions"
 DWH_HOURLY = "etl_iseller_mitra_dwh_summary_hourly"
 DWH_SALES_TYPE = "etl_iseller_mitra_dwh_summary_sales_type"
 DWH_COMPANYWIDE = "etl_iseller_mitra_dwh_summary_companywide"
+DWH_HOURLY_COMPANYWIDE = "etl_iseller_mitra_dwh_summary_hourly_companywide"
+
+PUSAT_INGESTION = "etl_iseller_pusat_ingestion"
+PUSAT_FULFILLMENT = "etl_iseller_pusat_fulfillment"
+PUSAT_DWH_APPS = "etl_jiwaplus_dwh_summary_apps"
+PUSAT_DWH_ITEMS = "etl_iseller_pusat_dwh_summary_items"
+PUSAT_DWH_BUNDLINGS = "etl_iseller_pusat_dwh_summary_bundlings"
+PUSAT_DWH_TRANSACTIONS = "etl_iseller_pusat_dwh_summary_transactions"
+PUSAT_DWH_HOURLY = "etl_iseller_pusat_dwh_summary_hourly"
+PUSAT_DWH_SALES_TYPE = "etl_iseller_pusat_dwh_summary_sales_type"
+PUSAT_DWH_ITEMS_SALES_TYPE = "etl_iseller_pusat_dwh_summary_items_sales_type"
+PUSAT_DWH_COMPANYWIDE = "etl_iseller_pusat_dwh_summary_companywide"
+PUSAT_DWH_HOURLY_COMPANYWIDE = "etl_iseller_pusat_dwh_summary_hourly_companywide"
+
+# DAG -> DAG yang tabelnya ia salin: kalau yang disalin gagal di rantai yang sama, DAG ini tidak dipicu
+SKIP_IF_FAILED = {
+    DWH_COMPANYWIDE: DWH_TRANSACTIONS,
+    DWH_HOURLY_COMPANYWIDE: DWH_HOURLY,
+    PUSAT_DWH_COMPANYWIDE: PUSAT_DWH_TRANSACTIONS,
+    PUSAT_DWH_HOURLY_COMPANYWIDE: PUSAT_DWH_HOURLY,
+}
 
 
 def yesterday_jakarta():
@@ -73,12 +102,12 @@ def window_from_params(params):
     return start_date, end_date
 
 
-def trigger_next_param():
+def trigger_next_param(chain_label="iSeller Mitra"):
     return Param(
         False,
         type="boolean",
         title="Trigger next",
-        description="Hanya trigger manual. Centang = setelah selesai, picu DAG berikutnya di rantai iSeller Mitra. "
+        description=f"Hanya trigger manual. Centang = setelah selesai, picu DAG berikutnya di rantai {chain_label}. "
                     "Default mati: hanya DAG ini yang jalan.",
     )
 
@@ -86,32 +115,36 @@ def trigger_next_param():
 def add_chain_tasks(run_task, next_dag_id, next_conf):
     """Pasang next_conf -> trigger_<next_dag_id> dan status_akhir setelah run_task.
 
+    next_dag_id: dag_id, atau fungsi (context) -> dag_id kalau DAG berikutnya tergantung run
+                 (task trigger-nya lalu bernama trigger_next_dag).
     next_conf(result, context) -> dict conf untuk DAG berikutnya, atau None = jangan trigger.
     result = return value run_task (None kalau run_task gagal).
     """
     def _next_conf(**context):
         dag_run, params = context["dag_run"], context["params"]
+        target = next_dag_id(context) if callable(next_dag_id) else next_dag_id
         if dag_run.run_type in MANUAL_RUN_TYPES and not params.get("trigger_next"):
-            print(f"  trigger_next mati: {next_dag_id} tidak dipicu")
+            print(f"  trigger_next mati: {target} tidak dipicu")
             return None
         if params.get("dry_run"):
-            print(f"  dry_run: {next_dag_id} tidak dipicu")
+            print(f"  dry_run: {target} tidak dipicu")
             return None
 
         result = context["ti"].xcom_pull(task_ids=run_task.task_id)
         failed = list((dag_run.conf or {}).get("failed") or [])
         if result is None:
             failed.append(dag_run.dag_id)
-        if next_dag_id == DWH_COMPANYWIDE and DWH_TRANSACTIONS in failed:
-            print(f"  {DWH_TRANSACTIONS} gagal di rantai ini: {DWH_COMPANYWIDE} TIDAK dipicu "
-                  "(companywide menyalin tabel transactions)")
+        if SKIP_IF_FAILED.get(target) in failed:
+            print(f"  {SKIP_IF_FAILED[target]} gagal di rantai ini: {target} TIDAK dipicu "
+                  "(menyalin tabel DAG yang gagal itu)")
             return None
 
         conf = next_conf(result, context)
         if conf is None:
             return None
         conf = {"chain_h1": chain_h1(context), **conf, "trigger_next": True, "failed": failed}
-        print(f"  Trigger {next_dag_id} dengan conf: {conf}")
+        context["ti"].xcom_push(key="next_dag_id", value=target)
+        print(f"  Trigger {target} dengan conf: {conf}")
         return conf
 
     def _status_akhir(**context):
@@ -126,8 +159,8 @@ def add_chain_tasks(run_task, next_dag_id, next_conf):
         retries=0,
     )
     trigger = TriggerDagRunOperator(
-        task_id=f"trigger_{next_dag_id}",
-        trigger_dag_id=next_dag_id,
+        task_id="trigger_next_dag" if callable(next_dag_id) else f"trigger_{next_dag_id}",
+        trigger_dag_id="{{ ti.xcom_pull(task_ids='next_conf', key='next_dag_id') }}" if callable(next_dag_id) else next_dag_id,
         conf="{{ ti.xcom_pull(task_ids='next_conf') | tojson }}",  # operator mem-parse string JSON jadi dict
     )
     status = PythonOperator(
@@ -141,10 +174,10 @@ def add_chain_tasks(run_task, next_dag_id, next_conf):
 
 
 # ---------------------------------------------------------------------------
-# 6 DAG DWH summary: params dan aturan window yang sama
+# DAG DWH summary (Mitra + Pusat): params dan aturan window yang sama
 # ---------------------------------------------------------------------------
 
-def dwh_params():
+def dwh_params(chain_label="iSeller Mitra"):
     """Form trigger manual DAG DWH. Default = H-8 s/d H-1 saat file DAG di-parse."""
     end_date = yesterday_jakarta()
     return {
@@ -152,7 +185,7 @@ def dwh_params():
                             description="Awal window, inklusif. Run dari rantai harian selalu H-8."),
         "end_date": Param(end_date, type="string", format="date", title="End date",
                           description="Akhir window, inklusif. Satu hari saja: isi sama dengan start date."),
-        "trigger_next": trigger_next_param(),
+        "trigger_next": trigger_next_param(chain_label),
         "dry_run": Param(False, type="boolean", title="Dry run",
                          description="True = hitung lalu bandingkan dengan isi DWH sekarang per tanggal. "
                                      "Tidak menulis DWH, tidak kirim email, tidak memicu DAG berikutnya."),

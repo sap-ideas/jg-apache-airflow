@@ -1,5 +1,5 @@
 """
-ETL DWH iSeller Mitra 5/6: daily_sales_type_summary_iseller_pusat (baris sources='iseller_mitra').
+ETL DWH iSeller Mitra 5/7: daily_sales_type_summary_iseller_pusat (baris sources='iseller_mitra').
 
   1. Extract agregasi transaksi per sales type dari Data Lake
   2. Transform: tipe kolom, sales_type_payment_method, huruf besar, sources
@@ -19,7 +19,7 @@ from load import OWNED_WHERE, SUMMARY_COLS, TABLE_NAME, load_sales_type
 
 def run_all(start_date, end_date, config_dw, dry_run=False, notify_failure=True):
     print("=" * 65)
-    print(f"  [5/6] {TABLE_NAME} (iseller_mitra): {start_date} s/d {end_date}" + ("  [DRY RUN]" if dry_run else ""))
+    print(f"  [5/7] {TABLE_NAME} (iseller_mitra): {start_date} s/d {end_date}" + ("  [DRY RUN]" if dry_run else ""))
     print("=" * 65)
     t0 = time.time()
     try:

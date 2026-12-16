@@ -1,6 +1,6 @@
 """Load daily_outlet_transaction_summary_companywide_new: ganti HANYA baris ISELLER + MITRA di window (satu transaksi).
 
-Baris lain dipegang pipeline pusat (iseller_pusat_fulfillment/pipelines/pipeline_daily_companywide.py memakai
+Baris lain dipegang pipeline pusat (etl_iseller_pusat_dwh_summary_companywide memakai
 kondisi kebalikannya), jadi tidak ada baris yang ditulis oleh dua pipeline.
 """
 

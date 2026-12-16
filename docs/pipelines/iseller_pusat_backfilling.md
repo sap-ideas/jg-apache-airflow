@@ -6,7 +6,8 @@ ada redump DWH.
 
 Beda dengan [`iseller_pusat_fulfillment`](./iseller_pusat_fulfillment.md): fulfillment hanya memperbaiki order yang
 sudah ada di header dengan `fulfillment_status = 'none'`. Backfilling ini mengisi order yang belum punya header sama sekali.
-Tabel summary DWH diperbarui oleh `etl_iseller_pusat_fulfillment` (09:00, window 9 hari), yang jalan setelah DAG ini.
+Tabel summary DWH diperbarui rantai harian Pusat (ingestion 04:30 → fulfillment → DWH, window H-8 s/d H-1), yang jalan
+setelah DAG ini dan ikut menangkap order hasil backfilling. Lihat [`iseller_pusat_dwh_summary.md`](./iseller_pusat_dwh_summary.md).
 
 ## Metadata DAG
 

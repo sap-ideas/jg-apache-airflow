@@ -1,5 +1,5 @@
 """
-ETL DWH iSeller Mitra 6/6: daily_outlet_transaction_summary_companywide_new (baris datasource='ISELLER' AND ownership_model='MITRA').
+ETL DWH iSeller Mitra 6/7: daily_outlet_transaction_summary_companywide_new (baris datasource='ISELLER' AND ownership_model='MITRA').
 
   1. Extract baris MITRA dari tabel DWH daily_transaction_summary_iseller_pusat
   2. Transform: kolom angka numerik + load_data_at
@@ -19,7 +19,7 @@ from load import OWNED_WHERE, SUMMARY_COLS, TABLE_NAME, load_companywide
 
 def run_all(start_date, end_date, config_dw, dry_run=False, notify_failure=True):
     print("=" * 65)
-    print(f"  [6/6] {TABLE_NAME} (iseller_mitra): {start_date} s/d {end_date}" + ("  [DRY RUN]" if dry_run else ""))
+    print(f"  [6/7] {TABLE_NAME} (iseller_mitra): {start_date} s/d {end_date}" + ("  [DRY RUN]" if dry_run else ""))
     print("=" * 65)
     t0 = time.time()
     try:

@@ -73,8 +73,12 @@ repository/
 │
 ├── dags/                           # Airflow DAGs (mounted ke /opt/airflow/dags): dags/<kategori>/<folder DAG>/
 │   ├── iseller_pusat/              # = panel "Folders" di UI Airflow
-│   │   ├── iseller_pusat_fulfillment/  # ETL iSeller Pusat (backfill fulfillment + redump DWH)
-│   │   └── iseller_pusat_backfilling/  # ETL iSeller Pusat (backfilling order yang tidak ada di Data Lake, tanpa redump DWH)
+│   │   ├── iseller_pusat_ingestion/    # ETL iSeller Pusat (ingestion harian order H-1 ke Data Lake, awal rantai harian)
+│   │   ├── iseller_pusat_fulfillment/  # ETL iSeller Pusat (backfill fulfillment ke Data Lake, tanpa redump DWH)
+│   │   ├── iseller_pusat_backfilling/  # ETL iSeller Pusat (backfilling order yang tidak ada di Data Lake, tanpa redump DWH)
+│   │   ├── iseller_pusat_intraday/     # ETL iSeller Pusat (data hari H tiap jam ke tabel intraday)
+│   │   ├── iseller_pusat_dwh_summary_*/  # 8 DAG DWH Pusat (satu per tabel, dipicu rantai)
+│   │   └── jiwaplus_dwh_summary_apps/  # DWH apps Jiwa+ (placeholder, menunggu notebook)
 │   ├── iseller_mitra/
 │   │   ├── iseller_mitra_ingestion/    # ETL iSeller Mitra (ingestion harian order H-1 ke Data Lake, tanpa redump DWH)
 │   │   ├── iseller_mitra_backfilling/  # ETL iSeller Mitra (backfilling order yang tidak ada di Data Lake, tanpa redump DWH)
@@ -137,26 +141,17 @@ spec = importlib.util.spec_from_file_location("config", "/opt/airflow/config/con
 ### Flow
 
 ```
-1. Detect unfulfilled orders di Data Lake
-        ↓
-2. Call iSeller API (GetProducts, GetOrders)
-        ↓
-3. Process & insert details ke Data Lake
-        ↓
-4. Update fulfillment_status di Data Lake
-        ↓
-5. Re-dump 8 DWH summary tables (berurutan):
-     a. daily_transaction_summary_iseller_pusat
-     b. daily_sales_type_summary_iseller_pusat
-     c. hourly_transaction_summary_iseller_pusat
-     d. daily_items_summary_iseller_pusat
-     e. daily_bundling_summary_iseller_pusat
-     f. daily_items_salestype_summary_pusat
-     g. daily_outlet_transaction_summary_companywide_new
-     h. hourly_outlet_transaction_summary_companywide_new
-        ↓
-6. Send email report
+01:50  backfilling (H-8..H-7)                         berdiri sendiri
+04:30  ingestion H-1 ─gagal→ STOP
+         └ok→ fulfillment (Data Lake) → DWH apps Jiwa+ (placeholder) → 8 DWH Pusat (H-8..H-1):
+              items → bundlings → transactions → hourly → sales_type → items_sales_type
+              → companywide → hourly_companywide
+08:30  fulfillment (Data Lake) ─ada order jadi fulfilled→ 8 DWH Pusat
 ```
+
+Fulfillment: detect unfulfilled orders di Data Lake → GetProducts + GetOrders → insert details + update
+`fulfillment_status`. DWH ditulis DAG `etl_iseller_pusat_dwh_summary_*`, satu per tabel. Detail:
+[`docs/pipelines/iseller_pusat_dwh_summary.md`](docs/pipelines/iseller_pusat_dwh_summary.md).
 
 ### API Token (`access_token_pusat`)
 
@@ -179,7 +174,7 @@ access_token_pusat=YOUR_TOKEN_HERE
    ```
 
 **Kalau token expired saat pipeline berjalan:**
-- Pipeline akan **berhenti total** (tidak lanjut ke DWH update)
+- Ingestion: rantai berhenti (fulfillment dan DWH tidak dipicu). Fulfillment: task gagal; di rantai 04:30 DWH tetap dipicu
 - Email alert terkirim dengan daftar unfulfilled orders dan keterangan token expired
 - Subject email: `[ALERT] ETL iSeller Pusat - STOPPED - API Token Expired (...)`
 
@@ -194,7 +189,10 @@ Parameter yang bisa diatur:
 | `AUTO_MODE` | bool | `False` | `True` = otomatis pakai kemarin, `False` = manual isi tanggal |
 | `MANUAL_START_DATE` | str | - | Format `YYYY-MM-DD`, isi jika `AUTO_MODE = False` |
 | `MANUAL_END_DATE` | str | - | Format `YYYY-MM-DD`, isi jika `AUTO_MODE = False` |
-| `SKIP_DL_CHECK` | bool | `False` | `True` = skip backfill fulfillment, langsung DWH update |
+| `DRY_RUN` | bool | `True` | `True` = backfill jalan penuh tapi tidak menulis apa pun |
+
+Notebook tidak me-redump DWH: setelah backfill memproses order, trigger manual `etl_iseller_pusat_dwh_summary_items`
+dengan `trigger_next` dicentang.
 
 ---
 
@@ -202,13 +200,13 @@ Parameter yang bisa diatur:
 
 DAG `etl_iseller_mitra_fulfillment` (dipicu backfilling, rantai harian Mitra): backfill order Mitra yang masih
 unfulfilled lewat API iSeller ke Data Lake, **tanpa redump DWH**. Setelah selesai (sukses atau gagal) memicu
-`etl_iseller_mitra_cleaning`, lalu 6 DAG DWH `etl_iseller_mitra_dwh_summary_*` (H-8 s/d H-1). Token: `access_token_mitra`.
+`etl_iseller_mitra_cleaning`, lalu 7 DAG DWH `etl_iseller_mitra_dwh_summary_*` (H-8 s/d H-1). Token: `access_token_mitra`.
 Alur rantai: [`docs/pipelines/iseller_mitra_dwh_summary.md`](docs/pipelines/iseller_mitra_dwh_summary.md).
 
 Manual run: **Trigger DAG w/ config** (isi `start_date`/`end_date`, pecah per bulan untuk periode
 panjang) atau notebook `dags/iseller_mitra/iseller_mitra_fulfillment/manual_run_iseller_mitra_fulfillment.ipynb`.
 Setelah backfill manual memproses order, re-dump DWH dengan trigger manual `etl_iseller_mitra_dwh_summary_items`
-(centang `trigger_next` untuk keenam tabel). Detail lengkap: [`docs/pipelines/iseller_mitra_fulfillment.md`](docs/pipelines/iseller_mitra_fulfillment.md).
+(centang `trigger_next` untuk ketujuh tabel). Detail lengkap: [`docs/pipelines/iseller_mitra_fulfillment.md`](docs/pipelines/iseller_mitra_fulfillment.md).
 
 ---
 
@@ -224,7 +222,7 @@ di-hardcode langsung di file itu.
 | `AIRFLOW_UID` | User ID untuk container (default: `50000`, jangan diubah kecuali ada permission issue) |
 | `_AIRFLOW_WWW_USER_USERNAME` / `_AIRFLOW_WWW_USER_PASSWORD` | Login Web UI — **ganti password default sebelum deploy production** |
 | `AIRFLOW__CORE__FERNET_KEY` | Key enkripsi Variables/Connections — harus sama persis di semua service, jangan diganti setelah production jalan |
-| `access_token_pusat` | API token iSeller Pusat, dipakai DAG `iseller_pusat_fulfillment` dan `iseller_pusat_backfilling` (expired berkala, update manual atau via Airflow Variable; Variable didahulukan atas env var) |
+| `access_token_pusat` | API token iSeller Pusat, dipakai DAG `iseller_pusat_ingestion`, `iseller_pusat_fulfillment`, `iseller_pusat_backfilling`, dan `iseller_pusat_intraday` (expired berkala, update manual atau via Airflow Variable; Variable didahulukan atas env var) |
 | `access_token_mitra` | API token iSeller Mitra (dipakai DAG `iseller_mitra_ingestion`, `iseller_mitra_fulfillment` dan `iseller_mitra_backfilling` untuk tarik order, dan `iseller_mitra_cleaning` untuk tarik master bundling). Tidak ada / expired → DAG berhenti + alert email & Teams; update via Airflow Variable atau `.env`, lalu clear task |
 | `POWER_AUTOMATE_TEAMS_WEBHOOK_URL` | Webhook Teams untuk notifikasi/alert |
 | `GMAIL_SMTP_PASSWORD` | App password Gmail (`saputra.christabel20@gmail.com`) dipakai hampir semua DAG untuk kirim email report |

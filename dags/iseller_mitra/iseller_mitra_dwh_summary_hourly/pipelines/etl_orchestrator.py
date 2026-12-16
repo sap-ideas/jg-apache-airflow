@@ -1,5 +1,5 @@
 """
-ETL DWH iSeller Mitra 4/6: hourly_transaction_summary_iseller_pusat (baris sources='iseller_mitra').
+ETL DWH iSeller Mitra 4/7: hourly_transaction_summary_iseller_pusat (baris sources='iseller_mitra').
 
   1. Extract agregasi transaksi per jam dari Data Lake
   2. Transform: tipe kolom + load_data_at + sources
@@ -19,7 +19,7 @@ from load import OWNED_WHERE, SUMMARY_COLS, TABLE_NAME, load_hourly
 
 def run_all(start_date, end_date, config_dw, dry_run=False, notify_failure=True):
     print("=" * 65)
-    print(f"  [4/6] {TABLE_NAME} (iseller_mitra): {start_date} s/d {end_date}" + ("  [DRY RUN]" if dry_run else ""))
+    print(f"  [4/7] {TABLE_NAME} (iseller_mitra): {start_date} s/d {end_date}" + ("  [DRY RUN]" if dry_run else ""))
     print("=" * 65)
     t0 = time.time()
     try:
