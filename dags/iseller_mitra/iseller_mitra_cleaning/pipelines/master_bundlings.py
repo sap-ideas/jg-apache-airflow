@@ -37,7 +37,9 @@ TOKEN_KEY = 'access_token_mitra'
 GET_PRODUCTS_URL = 'https://janjijiwamitra.isellershop.com/api/v2/GetProducts'
 # Batas pengaman loop (200 x 500 = 100.000 produk), bukan batas data. Paging berhenti di page kosong.
 MAX_PAGES = 200
-PAGE_SIZE = 500
+# Paging GetProducts tidak stabil (maks 500/page): di perbatasan page 1 produk bisa muncul 2x dan
+# produk lain terlewat. Master ditarik 2x dengan perbatasan berbeda, digabung, lalu dedup product_id.
+PAGE_SIZES = (500, 499)
 # reason yang kemungkinan sementara -> task boleh di-retry Airflow; selain ini retry tidak membantu
 RETRYABLE_REASONS = {'server_error', 'connection_error'}
 TOKEN_REASONS = {'token_not_found', 'token_expired', 'token_invalid'}
@@ -177,25 +179,26 @@ def _fetch_bundlings(access_token):
     """GetProducts (semua page) -> DataFrame comboset dengan kolom bundling_id & bundles."""
     headers = {'Authorization': f'Bearer {access_token}', 'Content-Type': 'application/x-www-form-urlencoded'}
     frames = []
-    for page in range(1, MAX_PAGES + 1):
-        data = {'modified_after': '2023-01-01', 'track_inventory': 'FALSE', 'page_size': PAGE_SIZE, 'page': page}
-        try:
-            resp = requests.post(GET_PRODUCTS_URL, headers=headers, data=data, timeout=60)
-        except requests.exceptions.RequestException as e:
+    for page_size in PAGE_SIZES:
+        for page in range(1, MAX_PAGES + 1):
+            data = {'modified_after': '2023-01-01', 'track_inventory': 'FALSE', 'page_size': page_size, 'page': page}
+            try:
+                resp = requests.post(GET_PRODUCTS_URL, headers=headers, data=data, timeout=60)
+            except requests.exceptions.RequestException as e:
+                raise MasterBundlingError(
+                    'connection_error', f"Tidak bisa terhubung ke API iSeller Mitra ({type(e).__name__}: {e})")
+            _raise_for_http_status(resp)
+            page_data = _page_products(resp)
+            if not page_data:
+                break
+            frames.append(pd.DataFrame(page_data))
+        else:
+            # belum ketemu page kosong -> master bisa terpotong, jangan dipakai
             raise MasterBundlingError(
-                'connection_error', f"Tidak bisa terhubung ke API iSeller Mitra ({type(e).__name__}: {e})")
-        _raise_for_http_status(resp)
-        page_data = _page_products(resp)
-        if not page_data:
-            break
-        frames.append(pd.DataFrame(page_data))
-    else:
-        # belum ketemu page kosong -> master bisa terpotong, jangan dipakai
-        raise MasterBundlingError(
-            'truncated', f"GetProducts belum habis setelah {MAX_PAGES} page, master bisa terpotong")
+                'truncated', f"GetProducts belum habis setelah {MAX_PAGES} page, master bisa terpotong")
     if not frames:
         return pd.DataFrame(columns=['bundling_id', 'bundles'])
-    df_products = pd.concat(frames, ignore_index=True)
+    df_products = pd.concat(frames, ignore_index=True).drop_duplicates('product_id', keep='last')
     df_bundlings = df_products[df_products['type'] == 'comboset']
     return df_bundlings.rename(columns={'product_id': 'bundling_id'})[['bundling_id', 'bundles']]
 

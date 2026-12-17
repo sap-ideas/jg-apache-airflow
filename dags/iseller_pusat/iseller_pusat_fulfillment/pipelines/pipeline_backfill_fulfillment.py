@@ -43,7 +43,9 @@ API_TIMEOUT_SEC = 60
 API_MAX_RETRIES = 3
 API_RETRY_BACKOFF_SEC = 2
 REFETCH_EMPTY_MAX_WORKERS = 5
-GET_PRODUCTS_PAGE_SIZE = 500
+# Paging GetProducts tidak stabil (maks 500/page): di perbatasan page 1 produk bisa muncul 2x dan
+# produk lain terlewat. Master ditarik 2x dengan perbatasan berbeda, digabung, lalu dedup product_id.
+GET_PRODUCTS_PAGE_SIZES = (500, 499)
 # Batas pengaman loop (200 x 500 produk), bukan batas data: paging berhenti di page kosong.
 GET_PRODUCTS_MAX_PAGES = 200
 DETAILS_TABLE = 'transactions_items_iseller_pusat'
@@ -307,24 +309,25 @@ def _get_master_products(access_token):
     headers = {'Authorization': f'Bearer {access_token}', 'Content-Type': 'application/x-www-form-urlencoded'}
 
     frames = []
-    for page in range(1, GET_PRODUCTS_MAX_PAGES + 1):
-        data = {'modified_after': '2023-01-01', 'track_inventory': 'FALSE',
-                'page_size': GET_PRODUCTS_PAGE_SIZE, 'page': page}
-        resp = requests.post(url, headers=headers, data=data, timeout=API_TIMEOUT_SEC)
-        resp.raise_for_status()
-        result = json.loads(resp.text)
-        products = result.get('products') if isinstance(result, dict) else None
-        if not isinstance(products, list):
-            raise ValueError(f"GetProducts page {page}: response tidak berisi list 'products': {resp.text[:200]}")
-        if not products:
-            break
-        frames.append(pd.DataFrame(products))
-    else:
-        raise ValueError(f"GetProducts belum habis setelah {GET_PRODUCTS_MAX_PAGES} page, master produk bisa terpotong")
+    for page_size in GET_PRODUCTS_PAGE_SIZES:
+        for page in range(1, GET_PRODUCTS_MAX_PAGES + 1):
+            data = {'modified_after': '2023-01-01', 'track_inventory': 'FALSE',
+                    'page_size': page_size, 'page': page}
+            resp = requests.post(url, headers=headers, data=data, timeout=API_TIMEOUT_SEC)
+            resp.raise_for_status()
+            result = json.loads(resp.text)
+            products = result.get('products') if isinstance(result, dict) else None
+            if not isinstance(products, list):
+                raise ValueError(f"GetProducts page {page}: response tidak berisi list 'products': {resp.text[:200]}")
+            if not products:
+                break
+            frames.append(pd.DataFrame(products))
+        else:
+            raise ValueError(f"GetProducts belum habis setelah {GET_PRODUCTS_MAX_PAGES} page, master produk bisa terpotong")
     if not frames:
         raise ValueError("GetProducts tidak mengembalikan produk sama sekali")
-    df_product_data = pd.concat(frames, ignore_index=True)
-    print(f"        GetProducts: {page - 1} page, {len(df_product_data):,} produk")
+    df_product_data = pd.concat(frames, ignore_index=True).drop_duplicates('product_id', keep='last')
+    print(f"        GetProducts: {len(df_product_data):,} produk unik")
 
     df_bundlings = df_product_data[df_product_data['type'] == 'comboset']
     df_products = df_product_data[df_product_data['type'] != 'comboset']

@@ -26,7 +26,9 @@ REFETCH_FAILED_WORKERS = 3     # panggilan yang gagal diulang dengan beban lebih
 REFETCH_EMPTY_WORKERS = 5
 WINDOW_HOURS = 4               # 6 jendela per hari, sama dengan notebook ingest
 EXISTING_CHECK_CHUNK = 20000     # order_id per query cek order existing (tabel tanpa index: 1 query = 1 full scan)
-GET_PRODUCTS_PAGE_SIZE = 500
+# Paging GetProducts tidak stabil (maks 500/page): di perbatasan page 1 produk bisa muncul 2x dan
+# produk lain terlewat. Master ditarik 2x dengan perbatasan berbeda, digabung, lalu dedup product_id.
+GET_PRODUCTS_PAGE_SIZES = (500, 499)
 GET_PRODUCTS_MAX_PAGES = 200   # batas pengaman loop, paging berhenti di page kosong
 PROGRESS_EVERY_N_OUTLETS = 100
 
@@ -178,9 +180,24 @@ def get_outlet_ids(access_token):
 def get_master_products(access_token):
     """Master produk (non-combo) dari GetProducts: dipakai hanya sebagai bobot harga untuk membagi nilai combo."""
     frames = []
+    for page_size in GET_PRODUCTS_PAGE_SIZES:
+        frames += _get_products_pages(access_token, page_size)
+    if not frames:
+        raise ValueError("GetProducts tidak mengembalikan produk sama sekali")
+    df = pd.concat(frames, ignore_index=True).drop_duplicates('product_id', keep='last')
+    df = df[df['type'] != 'comboset'][['product_id', 'product_type', 'sku', 'name', 'type', 'taxable', 'price', 'sold_count', 'modified_date']]
+    df = df[df['sku'] != '']
+    df = df[df['price'] != 0]
+    print(f"        Master products: {len(df):,}")
+    return df
+
+
+def _get_products_pages(access_token, page_size):
+    """Semua page GetProducts untuk 1 page_size."""
+    frames = []
     for page in range(1, GET_PRODUCTS_MAX_PAGES + 1):
         data = {'modified_after': '2023-01-01', 'track_inventory': 'FALSE',
-                'page_size': GET_PRODUCTS_PAGE_SIZE, 'page': page}
+                'page_size': page_size, 'page': page}
 
         def _call(data=data, page=page):
             resp = requests.post(f'{BASE_URL}/GetProducts', headers=_auth_headers(access_token), data=data,
@@ -200,14 +217,7 @@ def get_master_products(access_token):
         frames.append(pd.DataFrame(products))
     else:
         raise ValueError(f"GetProducts belum habis setelah {GET_PRODUCTS_MAX_PAGES} page, master produk bisa terpotong")
-    if not frames:
-        raise ValueError("GetProducts tidak mengembalikan produk sama sekali")
-    df = pd.concat(frames, ignore_index=True)
-    df = df[df['type'] != 'comboset'][['product_id', 'product_type', 'sku', 'name', 'type', 'taxable', 'price', 'sold_count', 'modified_date']]
-    df = df[df['sku'] != '']
-    df = df[df['price'] != 0]
-    print(f"        Master products: {len(df):,}")
-    return df
+    return frames
 
 
 def _fetch_orders(access_token, outlet_id, start_dt, end_dt):
