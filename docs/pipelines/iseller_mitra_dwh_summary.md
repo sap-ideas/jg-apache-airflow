@@ -51,7 +51,7 @@ CRON, 2026-11-10 s/d 2026-11-17: 6 tabel, 8 tanggal, jumlah baris dan kolom nomi
 
 Tiap DAG: extract → transform → load (`replace_rows`: DELETE `BETWEEN start AND end` + baris milik pipeline,
 lalu INSERT, **satu transaksi**; gagal di tengah = rollback, DWH tidak berubah). Hasil hitung 0 baris padahal
-DWH punya baris di window = gagal tanpa menghapus. Email `[OK]` / `[FAILED]` per tabel (gagal hanya di
+DWH punya baris di window = gagal tanpa menghapus. Email `[OK]` / `[FAILED] DWH MITRA <n> · <tabel>` per tabel (gagal hanya di
 percobaan terakhir; `retries=2`, aman karena idempotent).
 
 ## Task tiap DAG di rantai
@@ -77,6 +77,10 @@ sukses). `next_conf` menentukan conf DAG berikutnya: `start_date`, `end_date`, `
 Contoh: re-dump satu tabel = trigger DAG itu saja. Re-dump semua tabel = trigger `..._items` dengan
 `trigger_next` dicentang. Companywide untuk window tertentu: pastikan DAG transactions (hourly_companywide: DAG hourly)
 untuk window itu sudah sukses.
+
+Di UI, 7 DAG DWH tampil dengan `dag_display_name` bernomor urut rantai: `DWH MITRA 1 · items` s/d
+`DWH MITRA 7 · hourly_companywide` (DAG 1 ber-tooltip `START REDUMP HERE`). Nama yang sama dipakai di subject
+email; sumbernya konstanta `DISPLAY_NAME` di `pipelines/etl_orchestrator.py` tiap DAG; `dag_id` tidak berubah.
 
 ## Catatan
 

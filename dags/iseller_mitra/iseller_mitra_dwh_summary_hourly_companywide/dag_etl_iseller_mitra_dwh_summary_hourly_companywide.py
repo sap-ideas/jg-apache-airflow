@@ -17,7 +17,7 @@ import os
 from common.pipeline_loader import load_pipeline_dir
 load_pipeline_dir(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pipelines'))
 
-from etl_orchestrator import run_all
+from etl_orchestrator import DISPLAY_NAME, run_all
 from common.mitra_chain import DWH_HOURLY_COMPANYWIDE, LOCAL_TZ, dwh_params, window_from_params
 
 
@@ -53,6 +53,7 @@ params.pop("trigger_next")
 
 with DAG(
     dag_id=DWH_HOURLY_COMPANYWIDE,
+    dag_display_name=DISPLAY_NAME,
     default_args=default_args,
     description="ETL iSeller Mitra DWH 7/7: hourly companywide (ISELLER MITRA) dari DWH hourly (dipicu rantai harian, tanpa jadwal)",
     schedule=None,

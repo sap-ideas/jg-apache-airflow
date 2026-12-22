@@ -134,17 +134,19 @@ def compare_rows(config_dw, table, df, start_date, end_date, owned_where, sum_co
     return {"dry_run": True, "mismatch_dates": mismatch, "missing_columns": missing_cols}
 
 
-def send_report_email(table, start_date, end_date, result=None, error=None, label="Mitra"):
-    """Email sukses (result) atau gagal (error). Gagal kirim email tidak boleh menggagalkan task."""
+def send_report_email(table, start_date, end_date, result=None, error=None, label="Mitra", display_name=None):
+    """Email sukses (result) atau gagal (error). Gagal kirim email tidak boleh menggagalkan task.
+    display_name (mis. "DWH PUSAT 1 · items", sama dengan dag_display_name) dipakai di subject kalau diisi."""
+    name = display_name or f"DWH {label} - {table}"
     try:
         if error is not None:
-            subject = f"[FAILED] DWH {label} - {table} ({start_date} s/d {end_date})"
+            subject = f"[FAILED] {name} ({start_date} s/d {end_date})"
             title, color = f"DWH {label} {table} - FAILED", "#dc3545"
             body = (f'<p>DWH <strong>tidak berubah</strong> (DELETE + INSERT satu transaksi, di-rollback).</p>'
                     f'<p><strong>Error:</strong> <code>{type(error).__name__}: {str(error)[:1000]}</code></p>'
                     f'<p>Rerun: trigger manual DAG tabel ini dengan window yang sama.</p>')
         else:
-            subject = f"[OK] DWH {label} - {table} ({start_date} s/d {end_date})"
+            subject = f"[OK] {name} ({start_date} s/d {end_date})"
             title, color = f"DWH {label} {table} - Completed", "#28a745"
             rows = [("Deleted", f"{result['deleted']:,}"), ("Inserted", f"{result['inserted']:,}"),
                     ("Durasi", f"{result['seconds']:,.1f} detik")]

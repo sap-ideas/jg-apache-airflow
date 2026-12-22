@@ -91,7 +91,7 @@ Aturan per order (bukan per payment type):
 
 Tiap DAG: extract → transform → load (`replace_rows`: DELETE `BETWEEN start AND end` + baris milik pipeline, lalu INSERT,
 **satu transaksi**; gagal di tengah = rollback). Hasil hitung 0 baris padahal DWH punya baris di window = gagal tanpa
-menghapus. Email `[OK]` / `[FAILED] DWH Pusat - <tabel>` per tabel (gagal hanya di percobaan terakhir; `retries=2`).
+menghapus. Email `[OK]` / `[FAILED] DWH PUSAT <n> · <tabel>` per tabel (gagal hanya di percobaan terakhir; `retries=2`).
 Dulu DELETE dan INSERT di fulfillment terpisah (DELETE di-commit dulu), jadi gagal INSERT = window kosong.
 
 ## DAG DWH apps Jiwa+ (`etl_jiwaplus_dwh_summary_apps`) — placeholder
@@ -107,6 +107,11 @@ DWH Pusat ±05:00 akan membaca data apps H-1 yang belum diisi.
 Sama dengan Mitra: `start_date` / `end_date` (wajib, inklusif, default H-8 s/d H-1), `trigger_next` (default mati),
 `dry_run` (hitung lalu bandingkan per tanggal dengan isi DWH sekarang; tidak menulis, tidak email, tidak memicu).
 Re-dump semua tabel = trigger `etl_iseller_pusat_dwh_summary_items` dengan `trigger_next` dicentang.
+
+Di UI, 8 DAG ini tampil dengan `dag_display_name` bernomor urut rantai: `DWH PUSAT 1 · items` s/d
+`DWH PUSAT 8 · hourly_companywide` (diurutkan per nama = urutan redump; DAG 1 ber-tooltip `START REDUMP HERE`).
+Nama yang sama dipakai di subject email. Sumbernya konstanta `DISPLAY_NAME` di `pipelines/etl_orchestrator.py`
+tiap DAG; `dag_id` tidak berubah. Redump mulai dari DAG ke-n = DAG n s/d 8 ikut jalan.
 
 ## Cutover dari cron
 
