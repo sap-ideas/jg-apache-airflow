@@ -39,7 +39,7 @@ selain itu (dipicu ingestion, atau manual dengan `trigger_next`) → DWH apps Ji
 | # | dag_id | Tabel DWH | Baris yang dipegang |
 |---|---|---|---|
 | 1 | `etl_iseller_pusat_dwh_summary_items` | `daily_items_summary_iseller_pusat` | `sources='iseller_pusat'` |
-| 2 | `etl_iseller_pusat_dwh_summary_bundlings` | `daily_bundling_summary_iseller_pusat` | `sources='iseller_pusat'` |
+| 2 | `etl_iseller_pusat_dwh_summary_bundlings` | `daily_bundling_summary_iseller_pusat` (+ bundling order web dari Jiwa+) | `sources='iseller_pusat'` |
 | 3 | `etl_iseller_pusat_dwh_summary_transactions` | `daily_transaction_summary_iseller_pusat` | `sources='iseller_pusat'` |
 | 4 | `etl_iseller_pusat_dwh_summary_hourly` | `hourly_transaction_summary_iseller_pusat` | `sources='iseller_pusat'` |
 | 5 | `etl_iseller_pusat_dwh_summary_sales_type` | `daily_sales_type_summary_iseller_pusat` | `sources='iseller_pusat'` |
@@ -60,6 +60,34 @@ Sumber lintas tabel (karena itu urutannya penting):
 - items_sales_type membaca `daily_items_summary_apps_new` (Jiwa+ KBN).
 - companywide membaca DWH #3 + `daily_outlet_transaction_summary_apps_new` (+ Moka/Arthapos, sudah tidak ada data baru).
 - hourly_companywide membaca DWH #4 + `hourly_outlet_transaction_summary_apps_new`.
+- bundlings membaca Jiwa+ PostgreSQL (`config/config_db_jiwaplus.py`), lihat bagian di bawah.
+
+## Bundlings: order web dari Jiwa+ (mulai 2026-12, BOS0004-23)
+
+Order app JIWA+ dan order integrasi GrabFood / GoFood / ShopeeFood masuk iSeller sebagai order `channel='web'` **tanpa
+baris comboset**: bundling-nya terpecah jadi item satuan. Akibatnya bundling channel itu hilang dari
+`daily_bundling_summary_iseller_pusat` sejak integrasinya (Grab Sep 2025, GoFood Jan-Apr 2026, ShopeeFood semua outlet
+7 Des 2026; app JIWA+ praktis tidak pernah ada sejak Nov 2023).
+
+Aturan per order (bukan per payment type):
+- **Comboset iSeller** tetap diambil seperti sebelumnya (order POS, termasuk input manual kasir dengan payment
+  Grab/Go/Shopee Food sebelum outlet terintegrasi; ±1,3 juta order sejak Sep 2025, tidak ada satu pun di Jiwa+).
+- **Jiwa+** (`transaction_fa_bundling` channel 2/3/4, `transaction_bundling` channel 1) ditempel ke header iSeller lewat
+  `unique_id` = segmen terakhir `order_reference` (mis. `F/TIARA/93ZA.101226` → `93ZA.101226`). Tanggal, outlet,
+  `sales_type`, `payment_method`, dan syarat order sah (paid / fulfilled / success) tetap dari header iSeller, jadi
+  order yang tidak sah di iSeller tidak ikut, dan order yang dibatalkan driver di Jiwa+ tetap ikut selama iSeller
+  mencatatnya sah (sama dengan revenue DWH).
+- Order yang punya comboset iSeller **dan** bundling Jiwa+, atau `unique_id` yang cocok ke >1 order iSeller, membuat
+  pipeline **gagal** (tidak ditulis), supaya tidak ada bundling dobel. Cek 2025-09..2026-12: 0 kasus.
+- `quantity` = `transaction_fa_bundling_qty` / `transaction_bundling_qty`; `total_amount` = SUM(`product_subtotal`) item
+  bundling. FA: sama dengan `total_amount` details iSeller (99,9% order; amount bundling tidak pernah melebihi nilai
+  order di iSeller). App JIWA+: ±5% lebih tinggi dari iSeller, karena iSeller mencatat order app ±5% di bawah yang
+  dibayar customer (tidak pernah di atas): potongan promo kadang tercatat dua kali (promosi + diskon), plus alokasi
+  diskon ongkir. Nilai Jiwa+ sejalan dengan tabel `*_apps_new` yang jadi sumber penjualan app di DWH
+  (keputusan owner 2026-12-21, sama dengan query analyst).
+- `bundling_name` = nama bundling di transaksi Jiwa+ apa adanya; bisa beda dengan nama combo POS untuk promo yang sama
+  (mis. `Triple Drinks Offer Delivery` di POS vs `Triple Drinks Offer` di Jiwa+).
+- Baris tetap `sources='iseller_pusat'` (ordernya order iSeller Pusat). Mitra belum ikut.
 
 Tiap DAG: extract → transform → load (`replace_rows`: DELETE `BETWEEN start AND end` + baris milik pipeline, lalu INSERT,
 **satu transaksi**; gagal di tengah = rollback). Hasil hitung 0 baris padahal DWH punya baris di window = gagal tanpa

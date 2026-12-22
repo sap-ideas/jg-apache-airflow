@@ -1,8 +1,8 @@
-"""Extract daily_bundling_summary_iseller_pusat (iSeller Pusat) dari Data Lake.
-SQL dari iseller_pusat_fulfillment/pipelines/pipeline_daily_bundlings.py (sebelum 2026-12 redump DWH ada di DAG fulfillment)."""
+"""Extract daily_bundling_summary_iseller_pusat (iSeller Pusat) dari Data Lake + bundling order web dari Jiwa+.
+SQL Data Lake dari iseller_pusat_fulfillment/pipelines/pipeline_daily_bundlings.py (sebelum 2026-12 redump DWH ada di DAG fulfillment)."""
 
 import pandas as pd
-from common.db_helpers import get_connection
+from common.db_helpers import get_connection, jiwaplus_db_conn
 from common.mitra_dwh_summary import OUTLET_MAPPING_SQL
 
 
@@ -107,7 +107,8 @@ def extract_headers(start_date, end_date, config_dw):
             CASE WHEN outlet_mapping.provinsi IS NOT NULL THEN outlet_mapping.provinsi ELSE '-' END as provinsi,
             CASE WHEN outlet_mapping.kota IS NOT NULL THEN outlet_mapping.kota ELSE '-' END as kota,
             transactions.sales_type,
-            transactions.transactions_payment_type_name as payment_method
+            transactions.transactions_payment_type_name as payment_method,
+            transactions.order_reference
         FROM
             transactions_iseller_pusat transactions
         LEFT JOIN {OUTLET_MAPPING_SQL} outlet_mapping ON transactions.outlet_code = outlet_mapping.jilid
@@ -119,7 +120,67 @@ def extract_headers(start_date, end_date, config_dw):
     """, [
         'order_id', 'transaction_date', 'week', 'month', 'year', 'jilid',
         'ownership_model', 'outlet_name', 'outlet_brand', 'region', 'provinsi', 'kota',
-        'sales_type', 'payment_method'
+        'sales_type', 'payment_method', 'order_reference'
     ])
     print(f"        Headers: {len(df):,} rows")
+    return df
+
+
+def extract_jiwaplus_bundlings(start_date, end_date, config_jiwaplus):
+    """Bundling order dari Jiwa+ (app JIWA+ + GrabFood/GoFood/ShopeeFood), per unique_id + nama bundling.
+
+    Order ini masuk iSeller sebagai order web tanpa baris comboset (bundling-nya terpecah jadi item satuan),
+    jadi isi bundling diambil dari Jiwa+. Status / tanggal / outlet tetap dari header iSeller (lihat transform).
+    transaction_channel_id: 1 JIWA+ app, 2 GrabFood, 3 GoFood, 4 ShopeeFood.
+    transaction_datetime_gmt isinya jam WIB (sama dengan transaction_date iSeller); window +-1 hari sama dengan details.
+    total_amount = SUM(product_subtotal) item bundling (FA = total_amount details iSeller; app = yang dibayar di Jiwa+,
+    iSeller mencatat order app +-5% lebih rendah).
+    """
+    conn = jiwaplus_db_conn(config_jiwaplus)
+    cursor = conn.cursor()
+    cursor.execute(f"""
+        WITH trx AS (
+            SELECT id_transaction, unique_id, transaction_channel_id
+            FROM transactions
+            WHERE
+                transaction_datetime_gmt >= DATE '{start_date}' - 1
+                AND transaction_datetime_gmt < DATE '{end_date}' + 2
+                AND transaction_channel_id IN (1, 2, 3, 4)
+        )
+        SELECT
+            unique_id,
+            bundling_name,
+            SUM(quantity) AS quantity,
+            SUM(total_amount) AS total_amount
+        FROM
+        (
+            SELECT
+                trx.unique_id,
+                tb.fa_bundling_name AS bundling_name,
+                tb.transaction_fa_bundling_qty AS quantity,
+                (SELECT SUM(tp.product_subtotal) FROM transaction_product tp
+                 WHERE tp.id_transaction = tb.id_transaction AND tp.id_transaction_fa_bundling = tb.id) AS total_amount
+            FROM trx
+            JOIN transaction_fa_bundling tb ON tb.id_transaction = trx.id_transaction
+            WHERE trx.transaction_channel_id IN (2, 3, 4)
+
+            UNION ALL
+
+            SELECT
+                trx.unique_id,
+                tb.bundling_name,
+                tb.transaction_bundling_qty AS quantity,
+                (SELECT SUM(tp.product_subtotal) FROM transaction_product tp
+                 WHERE tp.id_transaction = tb.id_transaction AND tp.id_transaction_bundling = tb.id_transaction_bundling) AS total_amount
+            FROM trx
+            JOIN transaction_bundling tb ON tb.id_transaction = trx.id_transaction
+            WHERE trx.transaction_channel_id = 1
+        ) AS bundlings
+        GROUP BY unique_id, bundling_name
+    """)
+    df = pd.DataFrame(cursor.fetchall(), columns=['unique_id', 'bundling_name', 'quantity', 'total_amount'])
+    conn.close()
+    df['quantity'] = df['quantity'].astype(float)
+    df['total_amount'] = df['total_amount'].astype(float)
+    print(f"        Jiwa+ bundlings: {len(df):,} rows")
     return df

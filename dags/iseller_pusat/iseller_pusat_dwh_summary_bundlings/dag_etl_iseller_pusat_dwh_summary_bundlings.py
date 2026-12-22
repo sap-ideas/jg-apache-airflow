@@ -5,6 +5,7 @@ Tanpa jadwal. Rantai harian: etl_iseller_pusat_dwh_summary_items -> DAG ini (H-8
 -> etl_iseller_pusat_dwh_summary_transactions.
 Alur lengkap: plugins/common/mitra_chain.py.
 Trigger manual: isi start_date / end_date; centang trigger_next untuk lanjut ke tabel berikutnya.
+Sumber: Data Lake iSeller + Jiwa+ (bundling order web app JIWA+ / GrabFood / GoFood / ShopeeFood), lihat pipelines/transform.py.
 """
 from airflow import DAG
 from airflow.operators.python import PythonOperator
@@ -29,12 +30,13 @@ def load_config(config_path):
 
 
 CONFIG_DW = load_config("/opt/airflow/config/config_db_datawarehouse.py")
+CONFIG_JIWAPLUS = load_config("/opt/airflow/config/config_db_jiwaplus.py")
 
 
 def run_pipeline(**context):
     start_date, end_date = window_from_params(context["params"])
     ti = context["ti"]
-    return run_all(start_date, end_date, CONFIG_DW, dry_run=context["params"]["dry_run"],
+    return run_all(start_date, end_date, CONFIG_DW, CONFIG_JIWAPLUS, dry_run=context["params"]["dry_run"],
                    notify_failure=ti.try_number > ti.max_tries)  # email gagal hanya di percobaan terakhir
 
 
