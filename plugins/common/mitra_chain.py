@@ -4,13 +4,13 @@ Rantai harian iSeller Mitra dan iSeller Pusat. DAG tanpa jadwal jalan begitu DAG
 Mitra (ingestion terjadwal 06:00 WIB):
   ingestion (H-1) -> backfilling (H-8..H-7) -> fulfillment (H-8..H-1)
     -> cleaning (H-1, atau H-8..H-1 kalau backfilling/fulfillment mengubah order; mode datalake_only)
-    -> DWH items -> bundlings -> transactions -> hourly -> sales_type -> companywide
+    -> DWH items -> bundlings (v1) -> bundlings_v2 -> transactions -> hourly -> sales_type -> companywide
     -> hourly_companywide (H-8..H-1)
 
 Pusat (ingestion terjadwal 04:30 WIB; backfilling 01:50 berdiri sendiri, tidak masuk rantai):
   ingestion (H-1) -> fulfillment (H-8..H-1) -> DWH apps Jiwa+
-    -> DWH items -> bundlings -> transactions -> hourly -> sales_type -> items_sales_type
-    -> companywide -> hourly_companywide (H-8..H-1)
+    -> DWH items -> bundlings (v1) -> bundlings_v2 -> transactions -> hourly -> sales_type
+    -> items_sales_type -> companywide -> hourly_companywide (H-8..H-1)
   Fulfillment juga terjadwal 08:30 WIB: memicu DWH items hanya kalau ada order yang jadi fulfilled.
 
 Aturan:
@@ -50,6 +50,7 @@ FULFILLMENT = "etl_iseller_mitra_fulfillment"
 CLEANING = "etl_iseller_mitra_cleaning"
 DWH_ITEMS = "etl_iseller_mitra_dwh_summary_items"
 DWH_BUNDLINGS = "etl_iseller_mitra_dwh_summary_bundlings"
+DWH_BUNDLINGS_V2 = "etl_iseller_mitra_dwh_summary_bundlings_v2"
 DWH_TRANSACTIONS = "etl_iseller_mitra_dwh_summary_transactions"
 DWH_HOURLY = "etl_iseller_mitra_dwh_summary_hourly"
 DWH_SALES_TYPE = "etl_iseller_mitra_dwh_summary_sales_type"
@@ -61,6 +62,7 @@ PUSAT_FULFILLMENT = "etl_iseller_pusat_fulfillment"
 PUSAT_DWH_APPS = "etl_jiwaplus_dwh_summary_apps"
 PUSAT_DWH_ITEMS = "etl_iseller_pusat_dwh_summary_items"
 PUSAT_DWH_BUNDLINGS = "etl_iseller_pusat_dwh_summary_bundlings"
+PUSAT_DWH_BUNDLINGS_V2 = "etl_iseller_pusat_dwh_summary_bundlings_v2"
 PUSAT_DWH_TRANSACTIONS = "etl_iseller_pusat_dwh_summary_transactions"
 PUSAT_DWH_HOURLY = "etl_iseller_pusat_dwh_summary_hourly"
 PUSAT_DWH_SALES_TYPE = "etl_iseller_pusat_dwh_summary_sales_type"

@@ -1,5 +1,6 @@
 """
-ETL DWH iSeller Mitra 2/7: daily_bundling_summary_iseller_pusat (baris sources='iseller_mitra').
+ETL DWH iSeller Mitra 2a/7 (bundlings v1): daily_bundling_summary_iseller_pusat (baris sources='iseller_mitra').
+v2 (bundling app JIWA+ dari Jiwa+, tanpa input ulang kasir) ada di iseller_mitra_dwh_summary_bundlings_v2.
 
   1. Extract detail qty + detail amount + headers dari Data Lake
   2. Transform: merge + agregasi
@@ -16,10 +17,12 @@ from extract import extract_detail_amount, extract_detail_qty, extract_headers
 from transform import transform_bundlings
 from load import OWNED_WHERE, SUMMARY_COLS, TABLE_NAME, load_bundlings
 
+DISPLAY_NAME = "DWH MITRA 2a · bundlings v1"  # = dag_display_name, juga dipakai di subject email
+
 
 def run_all(start_date, end_date, config_dw, dry_run=False, notify_failure=True):
     print("=" * 65)
-    print(f"  [2/7] {TABLE_NAME} (iseller_mitra): {start_date} s/d {end_date}" + ("  [DRY RUN]" if dry_run else ""))
+    print(f"  [2a/7] {TABLE_NAME} (iseller_mitra): {start_date} s/d {end_date}" + ("  [DRY RUN]" if dry_run else ""))
     print("=" * 65)
     t0 = time.time()
     try:
@@ -32,12 +35,12 @@ def run_all(start_date, end_date, config_dw, dry_run=False, notify_failure=True)
         deleted, inserted = load_bundlings(config_dw, df_final, start_date, end_date)
     except Exception as e:
         if not dry_run and notify_failure:
-            send_report_email(TABLE_NAME, start_date, end_date, error=e)
+            send_report_email(TABLE_NAME, start_date, end_date, error=e, display_name=DISPLAY_NAME)
         raise
 
     after = {c: float(df_final[c].sum()) for c in SUMMARY_COLS}
     print_before_after(before, after)
     result = {"deleted": deleted, "inserted": inserted, "before": before, "after": after,
               "seconds": round(time.time() - t0, 1)}
-    send_report_email(TABLE_NAME, start_date, end_date, result=result)
+    send_report_email(TABLE_NAME, start_date, end_date, result=result, display_name=DISPLAY_NAME)
     return result

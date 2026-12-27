@@ -16,6 +16,8 @@ from extract import extract_hourly
 from transform import transform_hourly
 from load import OWNED_WHERE, SUMMARY_COLS, TABLE_NAME, load_hourly
 
+DISPLAY_NAME = "DWH MITRA 4 · hourly"  # = dag_display_name, juga dipakai di subject email
+
 
 def run_all(start_date, end_date, config_dw, dry_run=False, notify_failure=True):
     print("=" * 65)
@@ -30,12 +32,12 @@ def run_all(start_date, end_date, config_dw, dry_run=False, notify_failure=True)
         deleted, inserted = load_hourly(config_dw, df_final, start_date, end_date)
     except Exception as e:
         if not dry_run and notify_failure:
-            send_report_email(TABLE_NAME, start_date, end_date, error=e)
+            send_report_email(TABLE_NAME, start_date, end_date, error=e, display_name=DISPLAY_NAME)
         raise
 
     after = {c: float(df_final[c].sum()) for c in SUMMARY_COLS}
     print_before_after(before, after)
     result = {"deleted": deleted, "inserted": inserted, "before": before, "after": after,
               "seconds": round(time.time() - t0, 1)}
-    send_report_email(TABLE_NAME, start_date, end_date, result=result)
+    send_report_email(TABLE_NAME, start_date, end_date, result=result, display_name=DISPLAY_NAME)
     return result

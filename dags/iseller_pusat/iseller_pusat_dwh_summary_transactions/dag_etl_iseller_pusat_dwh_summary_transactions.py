@@ -1,7 +1,7 @@
 """
 DAG: ETL iSeller Pusat - DWH summary 3/8: daily_transaction_summary_iseller_pusat (sources='iseller_pusat')
 
-Tanpa jadwal. Rantai harian: etl_iseller_pusat_dwh_summary_bundlings -> DAG ini (H-8 s/d H-1)
+Tanpa jadwal. Rantai harian: etl_iseller_pusat_dwh_summary_bundlings_v2 -> DAG ini (H-8 s/d H-1)
 -> etl_iseller_pusat_dwh_summary_hourly.
 Alur lengkap: plugins/common/mitra_chain.py.
 Trigger manual: isi start_date / end_date; centang trigger_next untuk lanjut ke tabel berikutnya.
@@ -15,7 +15,7 @@ import os
 from common.pipeline_loader import load_pipeline_dir
 load_pipeline_dir(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pipelines'))
 
-from etl_orchestrator import run_all
+from etl_orchestrator import DISPLAY_NAME, run_all
 from common.mitra_chain import (
     LOCAL_TZ, PUSAT_DWH_HOURLY, PUSAT_DWH_TRANSACTIONS, add_chain_tasks, dwh_params, same_window_conf, window_from_params,
 )
@@ -49,6 +49,7 @@ default_args = {
 
 with DAG(
     dag_id=PUSAT_DWH_TRANSACTIONS,
+    dag_display_name=DISPLAY_NAME,
     default_args=default_args,
     description="ETL iSeller Pusat DWH 3/8: daily_transaction_summary_iseller_pusat (dipicu rantai harian, tanpa jadwal)",
     schedule=None,

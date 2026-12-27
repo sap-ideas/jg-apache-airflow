@@ -12,7 +12,7 @@ Pipeline-nya salinan [`iseller_pusat_backfilling`](./iseller_pusat_backfilling.m
   [`iseller_pusat_intraday`](./iseller_pusat_intraday.md)). Jendela < 60 detik yang masih 200 order = gagal, bukan terpotong diam-diam.
 
 **Urutan dengan DAG lain** (sejak 2026-12): DAG terjadwal pertama rantai harian Pusat. Sukses → memicu
-`etl_iseller_pusat_fulfillment` (H-8 s/d H-1), lalu DWH apps Jiwa+ dan 8 DAG DWH Pusat. **Gagal → rantai berhenti**; rerun
+`etl_iseller_pusat_fulfillment` (H-8 s/d H-1), lalu DWH apps Jiwa+ dan 9 DAG DWH Pusat. **Gagal → rantai berhenti**; rerun
 manual dengan `trigger_next` dicentang untuk menjalankan seluruh rantai. Detail: [`iseller_pusat_dwh_summary.md`](./iseller_pusat_dwh_summary.md).
 
 ## Metadata DAG

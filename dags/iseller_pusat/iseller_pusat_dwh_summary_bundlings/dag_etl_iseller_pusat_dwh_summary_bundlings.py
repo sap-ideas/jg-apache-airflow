@@ -1,10 +1,12 @@
 """
-DAG: ETL iSeller Pusat - DWH summary 2/8: daily_bundling_summary_iseller_pusat (sources='iseller_pusat')
+DAG: ETL iSeller Pusat - DWH summary 2a/8 (bundlings v1): daily_bundling_summary_iseller_pusat (sources='iseller_pusat')
 
 Tanpa jadwal. Rantai harian: etl_iseller_pusat_dwh_summary_items -> DAG ini (H-8 s/d H-1)
--> etl_iseller_pusat_dwh_summary_transactions.
+-> etl_iseller_pusat_dwh_summary_bundlings_v2.
 Alur lengkap: plugins/common/mitra_chain.py.
 Trigger manual: isi start_date / end_date; centang trigger_next untuk lanjut ke tabel berikutnya.
+Sumber: Data Lake iSeller + Jiwa+ (bundling order web GrabFood / GoFood / ShopeeFood; bundling app JIWA+ dari Jiwa+
+tidak diambil, itu hanya di v2), lihat pipelines/transform.py.
 """
 from airflow import DAG
 from airflow.operators.python import PythonOperator
@@ -15,9 +17,9 @@ import os
 from common.pipeline_loader import load_pipeline_dir
 load_pipeline_dir(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pipelines'))
 
-from etl_orchestrator import run_all
+from etl_orchestrator import DISPLAY_NAME, run_all
 from common.mitra_chain import (
-    LOCAL_TZ, PUSAT_DWH_BUNDLINGS, PUSAT_DWH_TRANSACTIONS, add_chain_tasks, dwh_params, same_window_conf, window_from_params,
+    LOCAL_TZ, PUSAT_DWH_BUNDLINGS, PUSAT_DWH_BUNDLINGS_V2, add_chain_tasks, dwh_params, same_window_conf, window_from_params,
 )
 
 
@@ -29,12 +31,13 @@ def load_config(config_path):
 
 
 CONFIG_DW = load_config("/opt/airflow/config/config_db_datawarehouse.py")
+CONFIG_JIWAPLUS = load_config("/opt/airflow/config/config_db_jiwaplus.py")
 
 
 def run_pipeline(**context):
     start_date, end_date = window_from_params(context["params"])
     ti = context["ti"]
-    return run_all(start_date, end_date, CONFIG_DW, dry_run=context["params"]["dry_run"],
+    return run_all(start_date, end_date, CONFIG_DW, CONFIG_JIWAPLUS, dry_run=context["params"]["dry_run"],
                    notify_failure=ti.try_number > ti.max_tries)  # email gagal hanya di percobaan terakhir
 
 
@@ -49,8 +52,9 @@ default_args = {
 
 with DAG(
     dag_id=PUSAT_DWH_BUNDLINGS,
+    dag_display_name=DISPLAY_NAME,
     default_args=default_args,
-    description="ETL iSeller Pusat DWH 2/8: daily_bundling_summary_iseller_pusat (dipicu rantai harian, tanpa jadwal)",
+    description="ETL iSeller Pusat DWH 2a/8 (bundlings v1): daily_bundling_summary_iseller_pusat (dipicu rantai harian, tanpa jadwal)",
     schedule=None,
     start_date=datetime(2026, 1, 1, tzinfo=LOCAL_TZ),
     catchup=False,
@@ -65,4 +69,4 @@ with DAG(
         execution_timeout=timedelta(hours=2),
     )
 
-    add_chain_tasks(run, PUSAT_DWH_TRANSACTIONS, same_window_conf)
+    add_chain_tasks(run, PUSAT_DWH_BUNDLINGS_V2, same_window_conf)
