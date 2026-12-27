@@ -82,7 +82,7 @@ Lihat `plugins/common/pipeline_loader.py` untuk penjelasan lengkap.
   `status_akhir`; dipasang lewat `common.mitra_chain.add_chain_tasks`, hanya ingestion yang terjadwal,
   run hasil trigger bertipe `operator_triggered` dan memakai window dari conf — lihat
   [`docs/pipelines/iseller_mitra_dwh_summary.md`](docs/pipelines/iseller_mitra_dwh_summary.md)), rantai
-  harian iSeller Pusat (ingestion 04:30 → fulfillment → DWH apps Jiwa+ → 9 DAG `etl_iseller_pusat_dwh_summary_*`,
+  harian iSeller Pusat (ingestion 04:30 → fulfillment → 5 DAG `etl_jiwaplus_dwh_summary_apps_*` → 9 DAG `etl_iseller_pusat_dwh_summary_*`,
   helper yang sama; fulfillment juga terjadwal 08:30 — lihat
   [`docs/pipelines/iseller_pusat_dwh_summary.md`](docs/pipelines/iseller_pusat_dwh_summary.md)), dan
   `maintenance_log_cleanup` (7 task). Jangan buat DAG multi-task baru kecuali ada

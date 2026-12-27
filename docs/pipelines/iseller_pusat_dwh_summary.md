@@ -15,7 +15,8 @@ fulfillment) dikerjakan rantai DAG Airflow, satu DAG per tabel DWH. Pola sama de
                 ▼
        etl_iseller_pusat_fulfillment (H-8..H-1)        lanjut apa pun hasilnya
                 ▼
-       etl_jiwaplus_dwh_summary_apps                   PLACEHOLDER (belum ada logika), lanjut apa pun hasilnya
+       APPS DWH (Jiwa+ app, H-8..H-1), satu tabel gagal -> tabel berikutnya tetap jalan
+          1 daily -> 2 items -> 3 payment -> 4 hourly -> 5 payment_v2
                 ▼
        DWH Pusat (H-8..H-1), satu tabel gagal -> tabel berikutnya tetap jalan
           1 items -> 2a bundlings v1 -> 2b bundlings v2 -> 3 transactions -> 4 hourly -> 5 sales_type
@@ -32,7 +33,7 @@ Backfilling 01:50 tidak memicu DWH: order yang ia masukkan (H-8..H-7) ikut ter-r
 karena window DWH H-8..H-1.
 
 Fulfillment memilih DAG berikutnya dari `run_type`: `scheduled` (08:30) → DWH items, hanya kalau `total_fulfilled > 0`;
-selain itu (dipicu ingestion, atau manual dengan `trigger_next`) → DWH apps Jiwa+. Task trigger-nya bernama `trigger_next_dag`.
+selain itu (dipicu ingestion, atau manual dengan `trigger_next`) → APPS DWH - 1. Task trigger-nya bernama `trigger_next_dag`.
 
 ## 9 DAG DWH
 
@@ -114,13 +115,31 @@ Tiap DAG: extract → transform → load (`replace_rows`: DELETE `BETWEEN start 
 menghapus. Email `[OK]` / `[FAILED] DWH PUSAT <n> · <tabel>` per tabel (gagal hanya di percobaan terakhir; `retries=2`).
 Dulu DELETE dan INSERT di fulfillment terpisah (DELETE di-commit dulu), jadi gagal INSERT = window kosong.
 
-## DAG DWH apps Jiwa+ (`etl_jiwaplus_dwh_summary_apps`) — placeholder
+## 5 DAG APPS DWH (Jiwa+ app, tabel `*_apps_new`)
 
-Folder `dags/iseller_pusat/jiwaplus_dwh_summary_apps/`. Sekarang hanya mencetak log dan meneruskan rantai. Nanti diisi
-logika notebook summary apps Jiwa+ untuk 3 tabel di atas (`daily_outlet_transaction_summary_apps_new`,
-`hourly_outlet_transaction_summary_apps_new`, `daily_items_summary_apps_new`), sumber `config/config_db_jiwaplus.py`.
-**Selama masih placeholder, cron apps (±05:41 WIB) tetap harus jalan dan rantai Pusat belum boleh menggantikan cron**:
-DWH Pusat ±05:00 akan membaca data apps H-1 yang belum diisi.
+Pengganti notebook cron `summary_jiwaplus_new_v2` (05:40 WIB), urutan sama dengan cron. Posisinya sebelum DWH Pusat karena
+items_sales_type, companywide, dan hourly_companywide membaca tabel apps (dulu placeholder
+`etl_jiwaplus_dwh_summary_apps`, diganti 2026-12-27).
+
+| # | dag_id | Tabel DWH | Notebook asal |
+|---|---|---|---|
+| 1 | `etl_jiwaplus_dwh_summary_apps_daily` | `daily_outlet_transaction_summary_apps_new` | `daily_transactions_jiwaplus_new_v3` |
+| 2 | `etl_jiwaplus_dwh_summary_apps_items` | `daily_items_summary_apps_new` | `daily_items_transactions_jiwaplus_new_v3` |
+| 3 | `etl_jiwaplus_dwh_summary_apps_payment` | `daily_payment_sales_type_summary_apps_new` | `daily_sales_payment_jiwaplus_new_v4` |
+| 4 | `etl_jiwaplus_dwh_summary_apps_hourly` | `hourly_outlet_transaction_summary_apps_new` | `hourly_transactions_jiwaplus_new_v3` |
+| 5 | `etl_jiwaplus_dwh_summary_apps_payment_v2` | `daily_payment_sales_type_summary_apps_new_v2` | `daily_sales_payment_jiwaplus_new_v5` |
+
+- Di UI: `APPS DWH - 1 · daily` s/d `APPS DWH - 5 · payment v2` (juga subject email).
+- Sumber `config/config_db_jiwaplus.py`: order app JIWA+ (`transaction_channel_id = 1`) `ORDER_COMPLETED`, semua outlet
+  (KBN + MITRA) kecuali `id_outlet` 2097. Atribut outlet dari `outlet_mapping` lewat INNER JOIN (outlet tanpa mapping tidak
+  ikut, dicetak di log; Des 2026: 0 outlet). Helper bersama: `plugins/common/jiwaplus_apps_dwh.py`.
+- Rumus nominal sama dengan notebook. Beda dengan notebook: DELETE + INSERT satu transaksi (notebook DELETE `>= H-8`
+  di-commit dulu, gagal INSERT = window kosong), filter window pakai rentang `transaction_datetime_gmt`, subquery gross
+  hanya transaksi di window. Seluruh baris tabel milik DAG ini (`OWNED_WHERE = 1 = 1`).
+- Dry run 2026-12-19..2026-12-26 (window cron 2026-12-27) vs tabel hasil cron: kelima tabel identik per tanggal dan per
+  baris (semua kolom angka, 0 baris beda). Durasi hitung 8 hari: daily ±15 dtk, lainnya 2–5 dtk.
+- **Cron apps 05:40 harus dimatikan di hari yang sama dengan unpause 5 DAG ini**: keduanya menulis tabel yang sama, dan
+  DELETE cron yang tidak satu transaksi bisa bertabrakan.
 
 ## Trigger manual
 
@@ -137,5 +156,5 @@ tiap DAG; `dag_id` tidak berubah. Redump mulai dari DAG ke-n = DAG n s/d 8 ikut 
 ## Cutover dari cron
 
 1. Merge dalam keadaan paused. 2. `dry_run` ingestion beberapa hari vs Data Lake hasil cron; `dry_run` 9 DWH → PARITY OK.
-3. Isi DAG apps Jiwa+ dari notebook, `dry_run` vs tabel apps hasil cron. 4. Matikan cron Pusat (ingestion + DWH + apps) dan
+3. `dry_run` 5 DAG APPS DWH vs tabel apps hasil cron. 4. Matikan cron Pusat (ingestion + DWH + apps 05:40) dan
 unpause rantai di hari yang sama. Jangan pause DAG di tengah rantai: run yang dipicu menunggu (queued).

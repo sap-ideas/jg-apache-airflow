@@ -5,7 +5,7 @@ Backfill status fulfillment lewat API iSeller ke Data Lake. Sejak 2026-12 DAG in
 (alur lengkap: [`iseller_pusat_dwh_summary.md`](./iseller_pusat_dwh_summary.md)).
 
 Dua cara jalan, window **H-8 s/d H-1**:
-- **Dipicu `etl_iseller_pusat_ingestion` (rantai 04:30):** selesai sukses atau gagal → selalu memicu DWH apps Jiwa+, lalu 9 DWH Pusat.
+- **Dipicu `etl_iseller_pusat_ingestion` (rantai 04:30):** selesai sukses atau gagal → selalu memicu 5 APPS DWH (Jiwa+), lalu 9 DWH Pusat.
 - **Terjadwal 08:30:** memicu DWH items (lalu 7 tabel lainnya) **hanya kalau ada order yang jadi fulfilled**
   (header di-update + details di-dump). All fulfilled / hub sync required / gagal → DWH tidak disentuh.
 

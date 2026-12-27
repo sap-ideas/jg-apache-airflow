@@ -1,10 +1,10 @@
 """
-DAG: ETL DWH Jiwa+ apps (3 tabel *_apps_new) — PLACEHOLDER, belum melakukan apa pun.
+DAG: APPS DWH 1/5: daily_outlet_transaction_summary_apps_new (order app JIWA+ dari Jiwa+, per outlet per hari).
 
-Tanpa jadwal. Rantai harian iSeller Pusat: etl_iseller_pusat_fulfillment (dipicu rantai 04:30) -> DAG ini (H-8 s/d H-1)
--> etl_iseller_pusat_dwh_summary_items. Posisinya sebelum DWH Pusat karena items_sales_type, companywide, dan
-hourly_companywide membaca tabel apps. Logika menyusul dari notebook summary apps Jiwa+ (lihat pipelines/etl_orchestrator.py).
+Tanpa jadwal. Rantai harian iSeller Pusat: etl_iseller_pusat_fulfillment -> DAG ini (H-8 s/d H-1)
+-> APPS DWH - 2. Pengganti notebook cron daily_transactions_jiwaplus_new_v3.ipynb (05:40 WIB).
 Alur lengkap: plugins/common/mitra_chain.py.
+Trigger manual: isi start_date / end_date; centang trigger_next untuk lanjut ke DAG berikutnya.
 """
 from airflow import DAG
 from airflow.operators.python import PythonOperator
@@ -15,9 +15,9 @@ import os
 from common.pipeline_loader import load_pipeline_dir
 load_pipeline_dir(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pipelines'))
 
-from etl_orchestrator import run_all
+from etl_orchestrator import DISPLAY_NAME, run_all
 from common.mitra_chain import (
-    PUSAT_DWH_APPS, PUSAT_DWH_ITEMS, LOCAL_TZ, add_chain_tasks, dwh_params, same_window_conf, window_from_params,
+    PUSAT_DWH_APPS_DAILY, PUSAT_DWH_APPS_ITEMS, LOCAL_TZ, add_chain_tasks, dwh_params, same_window_conf, window_from_params,
 )
 
 
@@ -29,12 +29,13 @@ def load_config(config_path):
 
 
 CONFIG_DW = load_config("/opt/airflow/config/config_db_datawarehouse.py")
+CONFIG_JIWAPLUS = load_config("/opt/airflow/config/config_db_jiwaplus.py")
 
 
 def run_pipeline(**context):
     start_date, end_date = window_from_params(context["params"])
     ti = context["ti"]
-    return run_all(start_date, end_date, CONFIG_DW, dry_run=context["params"]["dry_run"],
+    return run_all(start_date, end_date, CONFIG_DW, CONFIG_JIWAPLUS, dry_run=context["params"]["dry_run"],
                    notify_failure=ti.try_number > ti.max_tries)  # email gagal hanya di percobaan terakhir
 
 
@@ -48,9 +49,10 @@ default_args = {
 }
 
 with DAG(
-    dag_id=PUSAT_DWH_APPS,
+    dag_id=PUSAT_DWH_APPS_DAILY,
+    dag_display_name=DISPLAY_NAME,
     default_args=default_args,
-    description="ETL DWH Jiwa+ apps (placeholder, belum ada logika), lalu memicu DWH iSeller Pusat",
+    description="APPS DWH 1/5: daily_outlet_transaction_summary_apps_new dari Jiwa+ (dipicu rantai harian Pusat, tanpa jadwal)",
     schedule=None,
     start_date=datetime(2026, 1, 1, tzinfo=LOCAL_TZ),
     catchup=False,
@@ -65,4 +67,4 @@ with DAG(
         execution_timeout=timedelta(hours=2),
     )
 
-    add_chain_tasks(run, PUSAT_DWH_ITEMS, same_window_conf)
+    add_chain_tasks(run, PUSAT_DWH_APPS_ITEMS, same_window_conf)
