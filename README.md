@@ -78,7 +78,7 @@ repository/
 │   │   ├── iseller_pusat_backfilling/  # ETL iSeller Pusat (backfilling order yang tidak ada di Data Lake, tanpa redump DWH)
 │   │   ├── iseller_pusat_intraday/     # ETL iSeller Pusat (data hari H tiap jam ke tabel intraday)
 │   │   ├── iseller_pusat_dwh_summary_*/  # 9 DAG DWH Pusat (satu per tabel, dipicu rantai)
-│   │   └── jiwaplus_dwh_summary_apps/  # DWH apps Jiwa+ (placeholder, menunggu notebook)
+│   │   └── jiwaplus_dwh_summary_apps_*/  # 5 DAG APPS DWH (tabel *_apps_new dari Jiwa+, dipicu rantai)
 │   ├── iseller_mitra/
 │   │   ├── iseller_mitra_ingestion/    # ETL iSeller Mitra (ingestion harian order H-1 ke Data Lake, tanpa redump DWH)
 │   │   ├── iseller_mitra_backfilling/  # ETL iSeller Mitra (backfilling order yang tidak ada di Data Lake, tanpa redump DWH)
@@ -143,7 +143,7 @@ spec = importlib.util.spec_from_file_location("config", "/opt/airflow/config/con
 ```
 01:50  backfilling (H-8..H-7)                         berdiri sendiri
 04:30  ingestion H-1 ─gagal→ STOP
-         └ok→ fulfillment (Data Lake) → DWH apps Jiwa+ (placeholder) → 9 DWH Pusat (H-8..H-1):
+         └ok→ fulfillment (Data Lake) → 5 APPS DWH (Jiwa+) → 9 DWH Pusat (H-8..H-1):
               items → bundlings v1 → bundlings v2 → transactions → hourly → sales_type → items_sales_type
               → companywide → hourly_companywide
 08:30  fulfillment (Data Lake) ─ada order jadi fulfilled→ 9 DWH Pusat

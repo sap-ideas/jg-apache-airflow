@@ -5,7 +5,7 @@ then sends email + Teams report. DWH summary tables are NOT re-dumped by this DA
 etl_iseller_pusat_dwh_summary_*, alur lengkap di plugins/common/mitra_chain.py).
 
 Dua cara jalan, window H-8 s/d H-1:
-- Dipicu etl_iseller_pusat_ingestion (rantai 04:30): selesai (sukses ATAU gagal) -> selalu memicu DWH apps Jiwa+,
+- Dipicu etl_iseller_pusat_ingestion (rantai 04:30): selesai (sukses ATAU gagal) -> selalu memicu APPS DWH - 1 (daily),
   lalu 9 DWH Pusat.
 - Terjadwal 08:30 WIB: memicu DWH items (lalu 8 DWH lainnya) HANYA kalau ada order yang jadi fulfilled
   (header di-update + details di-dump). All fulfilled / hub sync required / gagal -> DWH tidak disentuh.
@@ -27,7 +27,7 @@ load_pipeline_dir(os.path.join(_BASE, 'pipelines'))
 
 from etl_orchestrator import run_all
 from common.mitra_chain import (
-    LOOKBACK_DAYS, PUSAT_DWH_APPS, PUSAT_DWH_ITEMS, PUSAT_FULFILLMENT, add_chain_tasks, days_before,
+    LOOKBACK_DAYS, PUSAT_DWH_APPS_DAILY, PUSAT_DWH_ITEMS, PUSAT_FULFILLMENT, add_chain_tasks, days_before,
     trigger_next_param, window_from_params,
 )
 
@@ -77,8 +77,8 @@ def run_pipeline(**context):
 
 
 def _next_dag_id(context):
-    """Run 08:30 -> langsung DWH items. Dari rantai 04:30 / manual -> DWH apps Jiwa+ dulu."""
-    return PUSAT_DWH_ITEMS if context["dag_run"].run_type == "scheduled" else PUSAT_DWH_APPS
+    """Run 08:30 -> langsung DWH items. Dari rantai 04:30 / manual -> APPS DWH (5 DAG) dulu."""
+    return PUSAT_DWH_ITEMS if context["dag_run"].run_type == "scheduled" else PUSAT_DWH_APPS_DAILY
 
 
 def _next_conf(result, context):
@@ -87,7 +87,7 @@ def _next_conf(result, context):
             print("  Run 08:30 tanpa order yang jadi fulfilled (atau gagal): DWH tidak dipicu.")
             return None
         return {"start_date": result["start_date"], "end_date": result["end_date"]}
-    # Rantai 04:30: sukses ATAU gagal tetap lanjut ke DWH apps Jiwa+
+    # Rantai 04:30: sukses ATAU gagal tetap lanjut ke APPS DWH - 1
     start_date, end_date = window_from_params(context["params"])
     return {"start_date": start_date, "end_date": end_date}
 

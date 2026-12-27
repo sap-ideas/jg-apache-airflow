@@ -8,7 +8,7 @@ Mitra (ingestion terjadwal 06:00 WIB):
     -> hourly_companywide (H-8..H-1)
 
 Pusat (ingestion terjadwal 04:30 WIB; backfilling 01:50 berdiri sendiri, tidak masuk rantai):
-  ingestion (H-1) -> fulfillment (H-8..H-1) -> DWH apps Jiwa+
+  ingestion (H-1) -> fulfillment (H-8..H-1) -> APPS DWH 1 daily -> 2 items -> 3 payment -> 4 hourly -> 5 payment_v2
     -> DWH items -> bundlings (v1) -> bundlings_v2 -> transactions -> hourly -> sales_type
     -> items_sales_type -> companywide -> hourly_companywide (H-8..H-1)
   Fulfillment juga terjadwal 08:30 WIB: memicu DWH items hanya kalau ada order yang jadi fulfilled.
@@ -59,7 +59,11 @@ DWH_HOURLY_COMPANYWIDE = "etl_iseller_mitra_dwh_summary_hourly_companywide"
 
 PUSAT_INGESTION = "etl_iseller_pusat_ingestion"
 PUSAT_FULFILLMENT = "etl_iseller_pusat_fulfillment"
-PUSAT_DWH_APPS = "etl_jiwaplus_dwh_summary_apps"
+PUSAT_DWH_APPS_DAILY = "etl_jiwaplus_dwh_summary_apps_daily"
+PUSAT_DWH_APPS_ITEMS = "etl_jiwaplus_dwh_summary_apps_items"
+PUSAT_DWH_APPS_PAYMENT = "etl_jiwaplus_dwh_summary_apps_payment"
+PUSAT_DWH_APPS_HOURLY = "etl_jiwaplus_dwh_summary_apps_hourly"
+PUSAT_DWH_APPS_PAYMENT_V2 = "etl_jiwaplus_dwh_summary_apps_payment_v2"
 PUSAT_DWH_ITEMS = "etl_iseller_pusat_dwh_summary_items"
 PUSAT_DWH_BUNDLINGS = "etl_iseller_pusat_dwh_summary_bundlings"
 PUSAT_DWH_BUNDLINGS_V2 = "etl_iseller_pusat_dwh_summary_bundlings_v2"
