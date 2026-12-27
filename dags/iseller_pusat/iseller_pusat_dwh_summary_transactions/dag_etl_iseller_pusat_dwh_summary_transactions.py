@@ -1,7 +1,7 @@
 """
 DAG: ETL iSeller Pusat - DWH summary 3/8: daily_transaction_summary_iseller_pusat (sources='iseller_pusat')
 
-Tanpa jadwal. Rantai harian: etl_iseller_pusat_dwh_summary_bundlings -> DAG ini (H-8 s/d H-1)
+Tanpa jadwal. Rantai harian: etl_iseller_pusat_dwh_summary_bundlings_v2 -> DAG ini (H-8 s/d H-1)
 -> etl_iseller_pusat_dwh_summary_hourly.
 Alur lengkap: plugins/common/mitra_chain.py.
 Trigger manual: isi start_date / end_date; centang trigger_next untuk lanjut ke tabel berikutnya.

@@ -77,7 +77,7 @@ repository/
 │   │   ├── iseller_pusat_fulfillment/  # ETL iSeller Pusat (backfill fulfillment ke Data Lake, tanpa redump DWH)
 │   │   ├── iseller_pusat_backfilling/  # ETL iSeller Pusat (backfilling order yang tidak ada di Data Lake, tanpa redump DWH)
 │   │   ├── iseller_pusat_intraday/     # ETL iSeller Pusat (data hari H tiap jam ke tabel intraday)
-│   │   ├── iseller_pusat_dwh_summary_*/  # 8 DAG DWH Pusat (satu per tabel, dipicu rantai)
+│   │   ├── iseller_pusat_dwh_summary_*/  # 9 DAG DWH Pusat (satu per tabel, dipicu rantai)
 │   │   └── jiwaplus_dwh_summary_apps/  # DWH apps Jiwa+ (placeholder, menunggu notebook)
 │   ├── iseller_mitra/
 │   │   ├── iseller_mitra_ingestion/    # ETL iSeller Mitra (ingestion harian order H-1 ke Data Lake, tanpa redump DWH)
@@ -143,10 +143,10 @@ spec = importlib.util.spec_from_file_location("config", "/opt/airflow/config/con
 ```
 01:50  backfilling (H-8..H-7)                         berdiri sendiri
 04:30  ingestion H-1 ─gagal→ STOP
-         └ok→ fulfillment (Data Lake) → DWH apps Jiwa+ (placeholder) → 8 DWH Pusat (H-8..H-1):
-              items → bundlings → transactions → hourly → sales_type → items_sales_type
+         └ok→ fulfillment (Data Lake) → DWH apps Jiwa+ (placeholder) → 9 DWH Pusat (H-8..H-1):
+              items → bundlings v1 → bundlings v2 → transactions → hourly → sales_type → items_sales_type
               → companywide → hourly_companywide
-08:30  fulfillment (Data Lake) ─ada order jadi fulfilled→ 8 DWH Pusat
+08:30  fulfillment (Data Lake) ─ada order jadi fulfilled→ 9 DWH Pusat
 ```
 
 Fulfillment: detect unfulfilled orders di Data Lake → GetProducts + GetOrders → insert details + update
@@ -200,7 +200,7 @@ dengan `trigger_next` dicentang.
 
 DAG `etl_iseller_mitra_fulfillment` (dipicu backfilling, rantai harian Mitra): backfill order Mitra yang masih
 unfulfilled lewat API iSeller ke Data Lake, **tanpa redump DWH**. Setelah selesai (sukses atau gagal) memicu
-`etl_iseller_mitra_cleaning`, lalu 7 DAG DWH `etl_iseller_mitra_dwh_summary_*` (H-8 s/d H-1). Token: `access_token_mitra`.
+`etl_iseller_mitra_cleaning`, lalu 8 DAG DWH `etl_iseller_mitra_dwh_summary_*` (H-8 s/d H-1). Token: `access_token_mitra`.
 Alur rantai: [`docs/pipelines/iseller_mitra_dwh_summary.md`](docs/pipelines/iseller_mitra_dwh_summary.md).
 
 Manual run: **Trigger DAG w/ config** (isi `start_date`/`end_date`, pecah per bulan untuk periode

@@ -1,5 +1,6 @@
 """
-ETL DWH iSeller Mitra 2/7: daily_bundling_summary_iseller_pusat (baris sources='iseller_mitra').
+ETL DWH iSeller Mitra 2a/7 (bundlings v1): daily_bundling_summary_iseller_pusat (baris sources='iseller_mitra').
+v2 (bundling app JIWA+ dari Jiwa+, tanpa input ulang kasir) ada di iseller_mitra_dwh_summary_bundlings_v2.
 
   1. Extract detail qty + detail amount + headers dari Data Lake
   2. Transform: merge + agregasi
@@ -16,12 +17,12 @@ from extract import extract_detail_amount, extract_detail_qty, extract_headers
 from transform import transform_bundlings
 from load import OWNED_WHERE, SUMMARY_COLS, TABLE_NAME, load_bundlings
 
-DISPLAY_NAME = "DWH MITRA 2 · bundlings"  # = dag_display_name, juga dipakai di subject email
+DISPLAY_NAME = "DWH MITRA 2a · bundlings v1"  # = dag_display_name, juga dipakai di subject email
 
 
 def run_all(start_date, end_date, config_dw, dry_run=False, notify_failure=True):
     print("=" * 65)
-    print(f"  [2/7] {TABLE_NAME} (iseller_mitra): {start_date} s/d {end_date}" + ("  [DRY RUN]" if dry_run else ""))
+    print(f"  [2a/7] {TABLE_NAME} (iseller_mitra): {start_date} s/d {end_date}" + ("  [DRY RUN]" if dry_run else ""))
     print("=" * 65)
     t0 = time.time()
     try:

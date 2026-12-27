@@ -1,9 +1,12 @@
-"""Transform daily_bundling_summary_iseller_pusat: gabung qty + amount + header, agregasi per tanggal/outlet/bundling.
+"""Transform daily_bundling_summary_iseller_pusat (v1): gabung qty + amount + header, agregasi per tanggal/outlet/bundling.
 
 Sumber bundling per order (bukan per payment type, supaya tidak ada yang dobel atau terbuang):
-- comboset di details iSeller (order POS, termasuk input manual kasir dengan payment Grab/Go/Shopee Food);
-- Jiwa+ untuk order web app JIWA+ / GrabFood / GoFood / ShopeeFood: dicocokkan lewat unique_id = segmen terakhir
+- comboset di details iSeller (order POS, termasuk input manual kasir dengan payment Grab/Go/Shopee Food dan
+  sales_type Jiwa+);
+- Jiwa+ untuk order web GrabFood / GoFood / ShopeeFood: dicocokkan lewat unique_id = segmen terakhir
   order_reference iSeller (mis. F/TIARA/93ZA.101226 -> 93ZA.101226). Order ini tidak punya comboset di iSeller.
+Order web app JIWA+ tidak punya comboset di iSeller dan di v1 tidak diambil dari Jiwa+, jadi bundling-nya tidak
+masuk v1 (ada di v2).
 Atribut order (tanggal, outlet, sales_type, payment_method) dan syarat order sah selalu dari header iSeller.
 """
 
@@ -40,6 +43,8 @@ def transform_bundlings(df_detail_qty, df_detail_amount, df_headers, df_jiwaplus
           f"Jiwa+: {df_merge_jiwaplus['order_id'].nunique():,} order")
 
     df_all = pd.concat([df_merge_headers[GROUPING_COLS + SUM_COLS], df_merge_jiwaplus[GROUPING_COLS + SUM_COLS]])
+    # sales_type huruf besar, seragam dengan Mitra + tabel DWH sales_type (Walk In -> WALK IN, Jiwa+ -> JIWA+)
+    df_all['sales_type'] = df_all['sales_type'].str.upper()
     df_final = df_all.groupby(GROUPING_COLS)[SUM_COLS].sum().reset_index()
     df_final['load_data_at'] = datetime.datetime.now()
     df_final['transaction_date'] = pd.to_datetime(df_final['transaction_date'])

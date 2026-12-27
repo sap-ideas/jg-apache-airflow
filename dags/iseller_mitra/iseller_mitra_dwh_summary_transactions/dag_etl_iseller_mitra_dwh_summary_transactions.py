@@ -1,7 +1,7 @@
 """
 DAG: ETL iSeller Mitra - DWH summary 3/7: daily_transaction_summary_iseller_pusat (sources='iseller_mitra')
 
-Tanpa jadwal. Rantai harian: etl_iseller_mitra_dwh_summary_bundlings -> DAG ini (H-8 s/d H-1)
+Tanpa jadwal. Rantai harian: etl_iseller_mitra_dwh_summary_bundlings_v2 -> DAG ini (H-8 s/d H-1)
 -> etl_iseller_mitra_dwh_summary_hourly. Alur lengkap: plugins/common/mitra_chain.py.
 DAG ini gagal -> rantai tetap lanjut ke hourly dan sales_type, tapi companywide (yang menyalin tabel
 transactions) tidak dipicu.

@@ -1,13 +1,13 @@
 """
 DAG: ETL iSeller Pusat - Backfill Fulfillment (Data Lake only)
 Detects unfulfilled orders, re-pulls from iSeller API, updates Data Lake (header + details),
-then sends email + Teams report. DWH summary tables are NOT re-dumped by this DAG (sejak 2026-12: 8 DAG
+then sends email + Teams report. DWH summary tables are NOT re-dumped by this DAG (sejak 2026-12: 9 DAG
 etl_iseller_pusat_dwh_summary_*, alur lengkap di plugins/common/mitra_chain.py).
 
 Dua cara jalan, window H-8 s/d H-1:
 - Dipicu etl_iseller_pusat_ingestion (rantai 04:30): selesai (sukses ATAU gagal) -> selalu memicu DWH apps Jiwa+,
-  lalu 8 DWH Pusat.
-- Terjadwal 08:30 WIB: memicu DWH items (lalu 7 DWH lainnya) HANYA kalau ada order yang jadi fulfilled
+  lalu 9 DWH Pusat.
+- Terjadwal 08:30 WIB: memicu DWH items (lalu 8 DWH lainnya) HANYA kalau ada order yang jadi fulfilled
   (header di-update + details di-dump). All fulfilled / hub sync required / gagal -> DWH tidak disentuh.
 Trigger manual: isi start_date / end_date; centang trigger_next untuk lanjut seperti rantai 04:30.
 """

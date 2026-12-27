@@ -1,4 +1,8 @@
-"""Extract daily_bundling_summary_iseller_pusat (iSeller Mitra) dari Data Lake."""
+"""Extract daily_bundling_summary_iseller_pusat (iSeller Mitra, v1) dari Data Lake.
+
+sales_type dari payment (huruf besar, seragam dengan Pusat): GoFood / ShopeeFood / GrabFood / Jiwa+ / Grab Dine Out /
+Tokopedia Go / QPON, selain itu WALK IN. Combo payment Jiwa+ = order app JIWA+ yang di-input ulang kasir (tetap di v1).
+"""
 
 import pandas as pd
 from common.db_helpers import get_connection
@@ -107,6 +111,10 @@ def extract_headers(start_date, end_date, config_dw):
                 WHEN transactions_payment_type_name = 'GoFood' THEN 'GO FOOD'
                 WHEN transactions_payment_type_name = 'ShopeeFood' THEN 'SHOPEE FOOD'
                 WHEN transactions_payment_type_name = 'GrabFood' THEN 'GRAB FOOD'
+                WHEN transactions_payment_type_name = 'Jiwa+' THEN 'JIWA+'
+                WHEN transactions_payment_type_name = 'Grab Dine Out' THEN 'GRAB DINE OUT'
+                WHEN transactions_payment_type_name = 'Tokopedia Go' THEN 'TOKOPEDIA GO'
+                WHEN transactions_payment_type_name = 'QPON' THEN 'QPON'
             ELSE 'WALK IN'
             END AS sales_type,
             transactions.transactions_payment_type_name as payment_method

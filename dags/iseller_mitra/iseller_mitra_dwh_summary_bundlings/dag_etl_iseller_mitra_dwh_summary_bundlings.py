@@ -1,8 +1,8 @@
 """
-DAG: ETL iSeller Mitra - DWH summary 2/7: daily_bundling_summary_iseller_pusat (sources='iseller_mitra')
+DAG: ETL iSeller Mitra - DWH summary 2a/7 (bundlings v1): daily_bundling_summary_iseller_pusat (sources='iseller_mitra')
 
 Tanpa jadwal. Rantai harian: etl_iseller_mitra_dwh_summary_items -> DAG ini (H-8 s/d H-1)
--> etl_iseller_mitra_dwh_summary_transactions. Alur lengkap: plugins/common/mitra_chain.py.
+-> etl_iseller_mitra_dwh_summary_bundlings_v2 (2b). Alur lengkap: plugins/common/mitra_chain.py.
 Trigger manual: isi start_date / end_date; centang trigger_next untuk lanjut ke tabel berikutnya.
 """
 from airflow import DAG
@@ -16,7 +16,7 @@ load_pipeline_dir(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pipe
 
 from etl_orchestrator import DISPLAY_NAME, run_all
 from common.mitra_chain import (
-    DWH_BUNDLINGS, DWH_TRANSACTIONS, LOCAL_TZ, add_chain_tasks, dwh_params, same_window_conf, window_from_params,
+    DWH_BUNDLINGS, DWH_BUNDLINGS_V2, LOCAL_TZ, add_chain_tasks, dwh_params, same_window_conf, window_from_params,
 )
 
 
@@ -50,7 +50,7 @@ with DAG(
     dag_id=DWH_BUNDLINGS,
     dag_display_name=DISPLAY_NAME,
     default_args=default_args,
-    description="ETL iSeller Mitra DWH 2/7: daily_bundling_summary_iseller_pusat (dipicu rantai harian, tanpa jadwal)",
+    description="ETL iSeller Mitra DWH 2a/7: bundlings v1 -> daily_bundling_summary_iseller_pusat (dipicu rantai harian, tanpa jadwal)",
     schedule=None,
     start_date=datetime(2026, 1, 1, tzinfo=LOCAL_TZ),
     catchup=False,
@@ -65,4 +65,4 @@ with DAG(
         execution_timeout=timedelta(hours=2),
     )
 
-    add_chain_tasks(run, DWH_TRANSACTIONS, same_window_conf)
+    add_chain_tasks(run, DWH_BUNDLINGS_V2, same_window_conf)
