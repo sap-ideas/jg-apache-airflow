@@ -56,7 +56,7 @@ with DAG(
     schedule=None,
     start_date=datetime(2026, 1, 1, tzinfo=LOCAL_TZ),
     catchup=False,
-    tags=["etl", "jiwaplus", "pusat", "dwh", "production"],
+    tags=["etl", "jiwaplus", "pusat", "mitra", "dwh", "production"],
     max_active_runs=1,
     params=dwh_params("iSeller Pusat"),
 ) as dag:
