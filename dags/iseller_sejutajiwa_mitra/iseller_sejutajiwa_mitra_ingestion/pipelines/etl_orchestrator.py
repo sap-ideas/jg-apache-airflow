@@ -79,7 +79,7 @@ def _send_html_email(subject, title, title_color, start_date, end_date, body_htm
     msg = MIMEText(f"""\
     <html><body style="font-family:Arial,sans-serif;color:#333;line-height:1.6;">
         <h2 style="color:{title_color};">{title}</h2>
-        <p>Periode: <strong>{start_date}</strong> s/d <strong>{end_date}</strong></p>
+        <p>Period: <strong>{start_date}</strong> to <strong>{end_date}</strong></p>
         {body_html}
         <p style="color:#888;font-size:12px;">Best Regards,<br><strong>DatO</strong> ( Data autOmation )</p>
     </body></html>""", 'html')
@@ -106,15 +106,15 @@ def _send_email_safe(*args):
 
 def _stats_table(stats):
     rows = [
-        ("Order dari API", stats.get("orders_from_api", 0)),
-        ("Sudah ada di Data Lake", stats.get("orders_already_in_dl", 0)),
-        ("Order baru di-insert", stats.get("orders_inserted", 0)),
-        ("Header rows", stats.get("headers_inserted", 0)),
-        ("Details rows", stats.get("details_inserted", 0)),
+        ("Orders from API", stats.get("orders_from_api", 0)),
+        ("Already in Data Lake", stats.get("orders_already_in_dl", 0)),
+        ("New orders inserted", stats.get("orders_inserted", 0)),
+        ("Header rows inserted", stats.get("headers_inserted", 0)),
+        ("Detail rows inserted", stats.get("details_inserted", 0)),
     ]
     body = "".join(f'<tr><td {_TD}>{k}</td><td {_TD_R}>{int(v):,}</td></tr>' for k, v in rows)
-    body += (f'<tr><td {_TD}>Amount header</td><td {_TD_R}>Rp {float(stats.get("headers_amount", 0)):,.0f}</td></tr>'
-             f'<tr><td {_TD}>Amount details</td><td {_TD_R}>Rp {float(stats.get("details_amount", 0)):,.0f}</td></tr>')
+    body += (f'<tr><td {_TD}>Header amount</td><td {_TD_R}>Rp {float(stats.get("headers_amount", 0)):,.0f}</td></tr>'
+             f'<tr><td {_TD}>Detail amount</td><td {_TD_R}>Rp {float(stats.get("details_amount", 0)):,.0f}</td></tr>')
     return f'<table style="border-collapse:collapse;width:100%;"><tr><th {_TH}>Metric</th><th {_TH}>Value</th></tr>{body}</table>'
 
 
@@ -176,11 +176,11 @@ def run_all(start_date, end_date, config_dw, dry_run=False, airflow_context=None
     except MissingAccessTokenError as e:
         print(f"\n  access_token_sejutajiwa_mitra NOT SET: {e}")
         _fail_report("MissingAccessTokenError", str(e), meta, start_date, end_date, dry_run)
-        raise _fail_without_retry(f"Pipeline dihentikan: access_token_sejutajiwa_mitra tidak ada. {e}")
+        raise _fail_without_retry(f"Pipeline stopped: access_token_sejutajiwa_mitra is not set. {e}")
     except TokenExpiredError as e:
         print(f"\n  API TOKEN EXPIRED: {e}")
-        _fail_report("TokenExpiredError", f"access_token_sejutajiwa_mitra expired. {e}", meta, start_date, end_date, dry_run)
-        raise _fail_without_retry(f"Pipeline dihentikan: access_token_sejutajiwa_mitra expired. {e}")
+        _fail_report("TokenExpiredError", f"access_token_sejutajiwa_mitra has expired. {e}", meta, start_date, end_date, dry_run)
+        raise _fail_without_retry(f"Pipeline stopped: access_token_sejutajiwa_mitra has expired. {e}")
     except Exception as e:
         print(f"\n  INGESTION FAILED: {type(e).__name__}: {e}")
         _fail_report(type(e).__name__, str(e), meta, start_date, end_date, dry_run)
@@ -193,19 +193,20 @@ def run_all(start_date, end_date, config_dw, dry_run=False, airflow_context=None
     if failed_calls:
         detail = "".join(f"<li>{html_escape(m[:200])}</li>" for _o, _s, _e, m in failed_calls[:30])
         _send_email_safe(
-            f"[ALERT] ETL {LABEL} Ingestion - PARTIAL ({len(failed_calls)} jendela API gagal) ({start_date} s/d {end_date})",
+            f"[ALERT] ETL {LABEL} Ingestion - PARTIAL ({len(failed_calls)} API windows failed) ({start_date} to {end_date})",
             f"{LABEL} Ingestion - PARTIAL", "#fd7e14", start_date, end_date,
-            f'<p><strong>{len(failed_calls)} jendela API tetap gagal</strong> setelah semua retry. Data yang berhasil sudah '
-            f'masuk ke Data Lake; task digagalkan supaya Airflow retry (run ulang hanya memasukkan order yang belum ada).</p>'
-            f'{_stats_table(stats)}<h3>Jendela gagal (maks 30)</h3><ul>{detail}</ul>')
+            f'<p><strong>{len(failed_calls)} API windows still failed</strong> after all retries. Orders from the successful '
+            f'windows have been loaded into the Data Lake. The task is marked as failed so Airflow retries it; a rerun only '
+            f'inserts orders that are not in the Data Lake yet.</p>'
+            f'{_stats_table(stats)}<h3>Failed API windows (max. 30)</h3><ul>{detail}</ul>')
         post_teams_safe("partial", send_teams_ingestion_partial, stats=stats, failed_calls=failed_calls, **meta)
-        raise RuntimeError(f"{len(failed_calls)} jendela API tetap gagal setelah retry; data yang berhasil sudah di-load. "
-                           f"Contoh: {failed_calls[0][3][:200]}")
+        raise RuntimeError(f"{len(failed_calls)} API windows still failed after retries; orders from the successful windows "
+                           f"have been loaded into the Data Lake. Example: {failed_calls[0][3][:200]}")
 
     _send_email_safe(
-        f"[OK] ETL {LABEL} Ingestion - Completed ({start_date} s/d {end_date})",
+        f"[OK] ETL {LABEL} Ingestion - Completed ({start_date} to {end_date})",
         f"{LABEL} Ingestion - Completed", "#28a745", start_date, end_date,
-        f'<p>{"Semua order dari API sudah ada di Data Lake." if not stats["orders_inserted"] else "Order baru sudah dimasukkan ke Data Lake."}</p>{_stats_table(stats)}')
+        f'<p>{"All orders from the API are already in the Data Lake." if not stats["orders_inserted"] else "New orders have been inserted into the Data Lake."}</p>{_stats_table(stats)}')
     post_teams_safe("completed", send_teams_ingestion_completed, stats=stats, **meta)
     return {"_reason": "completed", "stats": stats, "failed_calls": []}
 
@@ -214,8 +215,8 @@ def _fail_report(error_type, error_message, meta, start_date, end_date, dry_run)
     if dry_run:
         return
     _send_email_safe(
-        f"[ALERT] ETL {LABEL} Ingestion - STOPPED - {error_type} ({start_date} s/d {end_date})",
+        f"[ALERT] ETL {LABEL} Ingestion - STOPPED - {error_type} ({start_date} to {end_date})",
         f"{LABEL} Ingestion - STOPPED ({error_type})", "#dc3545", start_date, end_date,
         f'<div style="background:#f8d7da;border:1px solid #f5c6cb;color:#721c24;padding:15px;border-radius:5px;">'
-        f'<strong>Pipeline dihentikan.</strong><br><pre style="white-space:pre-wrap;font-size:12px;">{html_escape(error_message)}</pre></div>')
+        f'<strong>Pipeline stopped.</strong><br><pre style="white-space:pre-wrap;font-size:12px;">{html_escape(error_message)}</pre></div>')
     post_teams_safe("failed", send_teams_ingestion_failed, error_type=error_type, error_message=error_message, **meta)

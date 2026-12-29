@@ -59,8 +59,8 @@ def _assert_no_duplicate_details(df, combo_count):
     non_combo = df[df['type'] != 'comboset']
     dup = non_combo[non_combo.duplicated(DETAIL_KEY, keep=False)]
     if len(dup):
-        problems.append(f"{dup['order_detail_id'].nunique()} order_detail non-combo dobel, "
-                        f"contoh: {dup['order_detail_id'].drop_duplicates().head(3).tolist()}")
+        problems.append(f"{dup['order_detail_id'].nunique()} non-combo order_detail rows duplicated in "
+                        f"{dup['order_id'].nunique()} orders, e.g. {dup['order_reference'].drop_duplicates().head(3).tolist()}")
 
     combo = df[df['type'] == 'comboset']
     if len(combo):
@@ -68,11 +68,11 @@ def _assert_no_duplicate_details(df, combo_count):
         expected = [max(combo_count.get(odid, 0), 1) for odid in rows.index.get_level_values('order_detail_id')]
         bad = rows[rows.values != np.array(expected)]
         if len(bad):
-            problems.append(f"{len(bad)} combo jumlah row-nya != jumlah product_combos, "
-                            f"contoh: {bad.index.get_level_values('order_detail_id')[:3].tolist()}")
+            problems.append(f"{len(bad)} combo order_detail rows do not match the product_combos count, "
+                            f"e.g. order_detail_id {bad.index.get_level_values('order_detail_id')[:3].tolist()}")
 
     if problems:
-        raise ValueError("Details ingestion dobel, Data Lake tidak ditulis: " + "; ".join(problems))
+        raise ValueError("Duplicated detail rows detected; Data Lake was not written. " + "; ".join(problems))
 
 def _group_per_detail(df, amount_col, join_cols):
     """Gabung banyak promo/discount per order_detail_id: amount di-SUM, kolom teks di-join (nilai unik, urutan asli)."""
@@ -168,6 +168,10 @@ def _process_api_data(data, order_id_list, df_products):
     # Split payment / transaksi hantu: nominal header dibagi per porsi pembayaran, details hanya ke 1 transaksi sale
     # (lihat plugins/common/iseller_split_payment.py).
     df_merged, details_header_index = allocate_split_payment(df_merged)
+    # Order di-refund sebagian >1x (mis. #4614-1039: sale + 2 refund): header tetap 1 baris per refund,
+    # details cukup menempel ke refund pertama (1 salinan sale + 1 salinan refund, sama dengan order 1 refund).
+    hdr = df_merged.loc[details_header_index]
+    details_header_index = hdr.index[~hdr.duplicated(['order_id', 'transactions_type'])]
 
     df_final_headers = df_merged[[
         'order_id', 'transaction_id', 'transaction_date', 'order_reference', 'outlet_id', 'outlet_code',

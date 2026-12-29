@@ -53,8 +53,8 @@ def get_access_token():
     token = (Variable.get(TOKEN_VARIABLE, default_var="") or "").strip()
     if not token:
         raise MissingAccessTokenError(
-            f"{TOKEN_VARIABLE} kosong. Isi Airflow Variable `{TOKEN_VARIABLE}` "
-            "(diisi otomatis oleh DAG etl_iseller_token_refresh)."
+            f"{TOKEN_VARIABLE} is empty. Set the Airflow Variable `{TOKEN_VARIABLE}` "
+            "(it is written automatically by the DAG etl_iseller_token_refresh)."
         )
     return token
 
@@ -131,7 +131,7 @@ def get_master_products(access_token):
     for page_size in GET_PRODUCTS_PAGE_SIZES:
         frames += _get_products_pages(access_token, page_size)
     if not frames:
-        raise ValueError("GetProducts tidak mengembalikan produk sama sekali")
+        raise ValueError("GetProducts returned no products")
     df = pd.concat(frames, ignore_index=True).drop_duplicates('product_id', keep='last')
     df = df[df['type'] != 'comboset'][['product_id', 'product_type', 'sku', 'name', 'type', 'taxable', 'price', 'sold_count', 'modified_date']]
     df = df[df['sku'] != '']
@@ -156,7 +156,7 @@ def _get_products_pages(access_token, page_size):
             result = json.loads(resp.text)
             products = result.get('products') if isinstance(result, dict) else None
             if not isinstance(products, list):
-                raise ValueError(f"GetProducts page {page}: response tidak berisi list 'products': {resp.text[:200]}")
+                raise ValueError(f"GetProducts page {page}: response has no 'products' list: {resp.text[:200]}")
             return products
 
         products = _with_retry(_call)
@@ -164,7 +164,7 @@ def _get_products_pages(access_token, page_size):
             break
         frames.append(pd.DataFrame(products))
     else:
-        raise ValueError(f"GetProducts belum habis setelah {GET_PRODUCTS_MAX_PAGES} page, master produk bisa terpotong")
+        raise ValueError(f"GetProducts still has more pages after {GET_PRODUCTS_MAX_PAGES} pages; the product master may be incomplete")
     return frames
 
 
@@ -190,13 +190,13 @@ def _fetch_page(access_token, start_dt, end_dt, page):
                 raise ValueError(result.get('error_message'))
             orders = result.get('orders')
             if not isinstance(orders, list):
-                raise ValueError(f"response tidak berisi list 'orders': {resp.text[:200]}")
+                raise ValueError(f"response has no 'orders' list: {resp.text[:200]}")
             return orders
         except TokenExpiredError:
             raise
         except Exception as e:
             if attempt == API_MAX_RETRIES - 1:
-                raise Exception(f"GAGAL {start_dt}~{end_dt} page {page}: {e}")
+                raise Exception(f"FAILED {start_dt}~{end_dt} page {page}: {e}")
             time.sleep(API_RETRY_BACKOFF_SEC ** (attempt + 1))
 
 
@@ -214,8 +214,8 @@ def _fetch_window(access_token, start_dt, end_dt):
         if len(batch) < GET_ORDERS_PAGE_CAP:
             return orders
         if not new:
-            raise Exception(f"GAGAL {start_dt}~{end_dt}: page {page} penuh tapi tanpa order baru (paging tidak maju)")
-    raise Exception(f"GAGAL {start_dt}~{end_dt}: lebih dari {GET_ORDERS_MAX_PAGES} halaman, order bisa terpotong")
+            raise Exception(f"FAILED {start_dt}~{end_dt}: page {page} is full but has no new orders (paging is not advancing)")
+    raise Exception(f"FAILED {start_dt}~{end_dt}: more than {GET_ORDERS_MAX_PAGES} pages; orders may be incomplete")
 
 
 def fetch_all_orders(access_token, windows):

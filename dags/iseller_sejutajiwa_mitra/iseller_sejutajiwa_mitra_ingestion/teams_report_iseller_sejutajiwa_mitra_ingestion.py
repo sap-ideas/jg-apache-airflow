@@ -22,7 +22,7 @@ from common.teams_powerautomate_report import (
 
 logger = logging.getLogger(__name__)
 
-CARD_TITLE = "iSeller Sejuta Jiwa Mitra — Ingestion harian"
+CARD_TITLE = "iSeller Sejuta Jiwa Mitra — Daily ingestion"
 
 
 def _meta_facts(dag_id: str, run_id: str, executed_at: str) -> dict[str, Any]:
@@ -77,13 +77,13 @@ def _status_container(style: str, headline: str, detail: str) -> dict[str, Any]:
 
 def _stats_blocks(stats: dict[str, Any]) -> list[dict[str, Any]]:
     rows = [
-        ["Order dari API", format_int_commas(int(stats.get("orders_from_api", 0)))],
-        ["Sudah ada di Data Lake", format_int_commas(int(stats.get("orders_already_in_dl", 0)))],
-        ["Order baru di-insert", format_int_commas(int(stats.get("orders_inserted", 0)))],
-        ["Header rows", format_int_commas(int(stats.get("headers_inserted", 0)))],
-        ["Details rows", format_int_commas(int(stats.get("details_inserted", 0)))],
-        ["Amount header", f"Rp {float(stats.get('headers_amount', 0) or 0):,.0f}"],
-        ["Amount details", f"Rp {float(stats.get('details_amount', 0) or 0):,.0f}"],
+        ["Orders from API", format_int_commas(int(stats.get("orders_from_api", 0)))],
+        ["Already in Data Lake", format_int_commas(int(stats.get("orders_already_in_dl", 0)))],
+        ["New orders inserted", format_int_commas(int(stats.get("orders_inserted", 0)))],
+        ["Header rows inserted", format_int_commas(int(stats.get("headers_inserted", 0)))],
+        ["Detail rows inserted", format_int_commas(int(stats.get("details_inserted", 0)))],
+        ["Header amount", f"Rp {float(stats.get('headers_amount', 0) or 0):,.0f}"],
+        ["Detail amount", f"Rp {float(stats.get('details_amount', 0) or 0):,.0f}"],
     ]
     return section_column_table(
         section_title="Ingestion",
@@ -106,10 +106,10 @@ def send_teams_ingestion_completed(
     webhook_url: str | None = None,
 ) -> None:
     n = int(stats.get("orders_inserted", 0))
-    headline = ("DRY RUN — tidak ada yang ditulis" if dry_run
-                else ("Ingestion selesai — tidak ada order baru" if n == 0 else "Ingestion selesai — order baru dimasukkan"))
-    detail = ("Semua order dari API sudah ada di Data Lake." if n == 0
-              else f"{format_int_commas(n)} order baru {'AKAN ' if dry_run else ''}dimasukkan.")
+    headline = ("DRY RUN — nothing was written" if dry_run
+                else ("Ingestion completed — no new orders" if n == 0 else "Ingestion completed — new orders inserted"))
+    detail = ("All orders from the API are already in the Data Lake." if n == 0
+              else f"{format_int_commas(n)} new orders {'would be' if dry_run else 'were'} inserted.")
     body = [
         text_block(CARD_TITLE, weight="Bolder", size="Large"),
         text_block(f"Period: {_period_line(period_start, period_end)}", is_subtle=True, spacing="None"),
@@ -137,14 +137,14 @@ def send_teams_ingestion_partial(
         text_block(f"Period: {_period_line(period_start, period_end)}", is_subtle=True, spacing="None"),
         _status_container(
             "warning",
-            f"PARTIAL — {len(failed_calls)} jendela API tetap gagal",
-            "Data yang berhasil sudah masuk. Task digagalkan supaya Airflow retry: run ulang hanya memasukkan order yang belum ada.",
+            f"PARTIAL — {len(failed_calls)} API windows still failed",
+            "Orders from the successful windows have been loaded into the Data Lake. The task is marked as failed so Airflow retries it; a rerun only inserts orders that are not in the Data Lake yet.",
         ),
     ]
     body.extend(_stats_blocks(stats))
     body.extend(section_column_table(
-        section_title="Jendela gagal (maks 15)",
-        column_headers=["Jendela (UTC)", "Error"],
+        section_title="Failed API windows (max. 15)",
+        column_headers=["API window (UTC)", "Error"],
         column_horizontal_alignments=["Left", "Left"],
         rows=[[f"{s} ~ {e}", m[:120]] for _o, s, e, m in failed_calls[:15]],
         empty_message="—",
@@ -168,7 +168,7 @@ def send_teams_ingestion_failed(
     body = [
         text_block(CARD_TITLE, weight="Bolder", size="Large"),
         text_block(f"Period: {_period_line(period_start, period_end)}", is_subtle=True, spacing="None"),
-        _status_container("attention", f"Pipeline dihentikan — {error_type}", (error_message or "")[:600]),
+        _status_container("attention", f"Pipeline stopped — {error_type}", (error_message or "")[:600]),
         text_block("", spacing="Medium"),
         _meta_facts(dag_id, run_id, executed_at_display),
     ]
