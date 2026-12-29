@@ -1,9 +1,5 @@
-"""Load token refresh iSeller Mitra: timpa Airflow Variable refresh token (dipakai run berikutnya) dan access token
-(dibaca pipeline Mitra)."""
-
-from extract import REFRESH_TOKEN_VARIABLE
-
-VARIABLE_KEY = "access_token_mitra"
+"""Load token refresh iSeller: timpa Airflow Variable refresh token (dipakai run berikutnya) dan access token
+(dibaca pipeline toko itu)."""
 
 
 def _set_variable(key, value, dry_run):
@@ -16,13 +12,13 @@ def _set_variable(key, value, dry_run):
     print(f"        Variable {key} diperbarui")
 
 
-def save_refresh_token(refresh_token, dry_run=False):
+def save_refresh_token(store, refresh_token, dry_run=False):
     """Dipanggil paling awal setelah response valid, supaya refresh token terbaru tidak hilang walau step lain gagal."""
     if not refresh_token:
-        print(f"        Response tanpa refresh_token: Variable {REFRESH_TOKEN_VARIABLE} tetap")
+        print(f"        Response tanpa refresh_token: Variable {store['refresh_var']} tetap")
         return
-    _set_variable(REFRESH_TOKEN_VARIABLE, refresh_token, dry_run)
+    _set_variable(store["refresh_var"], refresh_token, dry_run)
 
 
-def save_access_token(access_token, dry_run=False):
-    _set_variable(VARIABLE_KEY, access_token, dry_run)
+def save_access_token(store, access_token, dry_run=False):
+    _set_variable(store["access_var"], access_token, dry_run)
