@@ -16,8 +16,7 @@ Satu DAG untuk refresh token semua toko iSeller (kategori `iseller_token`). Meng
 | Janji Jiwa Pusat | `https://janjijiwapusat.isellershop.com` | `access_token_pusat` | `iseller_refresh_token_pusat` |
 | Sejuta Jiwa Mitra | `https://sejutajiwamitra.isellershop.com` | `access_token_sejutajiwa_mitra` | `iseller_refresh_token_sejutajiwa_mitra` |
 
-`access_token_sejutajiwa_mitra` belum dibaca pipeline mana pun (ingestion Sejuta Jiwa Mitra belum ada); token tetap
-di-refresh supaya siap dipakai. Menambah toko = tambah satu entri di `STORES` + isi Variable refresh token-nya.
+`access_token_sejutajiwa_mitra` dibaca oleh [`etl_iseller_sejutajiwa_mitra_ingestion`](./iseller_sejutajiwa_mitra_ingestion.md) (05:30). Menambah toko = tambah satu entri di `STORES` + isi Variable refresh token-nya.
 
 ## Alur
 
