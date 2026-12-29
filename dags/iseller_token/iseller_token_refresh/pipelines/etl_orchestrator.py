@@ -1,15 +1,16 @@
 """
-Master Orchestrator - iSeller Mitra token refresh
+Master Orchestrator - iSeller token refresh (semua toko di extract.STORES: Mitra, Pusat, Sejuta Jiwa Mitra)
 
-Flow:
-  1. Credentials: client_id / client_secret dari .env, refresh token terbaru dari Variable iseller_refresh_token_mitra
+Flow per toko (toko gagal tidak menahan toko lain):
+  1. Refresh token terbaru dari Variable refresh_var toko itu (client_id / client_secret dari .env, sekali untuk semua)
   2. Extract: POST /oauth/token (grant_type=refresh_token)
-  3. Transform: validasi response (access_token ada, resource_url = toko Mitra)
-  4. Load refresh token baru ke Variable iseller_refresh_token_mitra (paling awal, supaya tidak hilang)
+  3. Transform: validasi response (access_token ada, resource_url = toko itu)
+  4. Load refresh token baru ke Variable refresh_var (paling awal, supaya tidak hilang)
   5. Cek access token baru ke getstoreinfo (harus 200)
-  6. Load: Variable access_token_mitra ditimpa token baru
-  7. Email (sukses / gagal) + Teams (gagal saja). Gagal sebelum step 4 = kedua Variable tidak disentuh;
-     gagal di step 5 = hanya refresh token yang sudah diperbarui, access_token_mitra tetap.
+  6. Load: Variable access_var ditimpa token baru
+Setelah semua toko: email (tabel status per toko) + Teams (gagal saja). Ada toko gagal = task gagal (Airflow retry
+mengulang semua toko; refresh aman diulang). Gagal sebelum step 4 = Variable toko itu tidak disentuh; gagal di step 5 =
+hanya refresh token yang sudah diperbarui, access token toko itu tetap.
 
 Isi token / secret tidak pernah dicetak atau dikirim di email / Teams.
 """
@@ -23,9 +24,16 @@ from html import escape as html_escape
 import pendulum
 
 from teams_report_iseller_token_refresh import post_teams_safe, send_teams_token_refresh_failed
-from extract import MissingCredentialError, check_access_token, get_credentials, request_new_token
+from extract import (
+    STORES,
+    MissingCredentialError,
+    check_access_token,
+    get_client_credentials,
+    get_refresh_token,
+    request_new_token,
+)
 from transform import validate_token_response
-from load import VARIABLE_KEY, save_access_token, save_refresh_token
+from load import save_access_token, save_refresh_token
 
 DEFAULT_DAG_ID = "etl_iseller_token_refresh"
 
@@ -71,14 +79,34 @@ def _send_email_safe(subject, title, title_color, body_html):
         print(f"  WARNING: email gagal dikirim: {type(e).__name__}: {e}")
 
 
-def _fail_report(error_type, error_message, airflow_context):
+_TD = 'style="border:1px solid #ddd;padding:8px 12px;font-size:13px;"'
+_TH = 'style="border:1px solid #ddd;padding:8px 12px;background-color:#4472C4;color:#fff;text-align:left;font-size:13px;"'
+
+
+def _store_table(results, failures):
+    rows = []
+    for key, store in STORES.items():
+        if key in results:
+            status = f'OK, berlaku s/d {results[key]}'
+        elif key in failures:
+            status = f'<span style="color:#dc3545;">GAGAL</span>: {html_escape(failures[key][:300])}'
+        else:
+            status = "tidak dijalankan"
+        rows.append(f'<tr><td {_TD}>{store["label"]}</td><td {_TD}><code>{store["access_var"]}</code></td>'
+                    f'<td {_TD}>{status}</td></tr>')
+    return (f'<table style="border-collapse:collapse;width:100%;"><tr><th {_TH}>Toko</th><th {_TH}>Variable</th>'
+            f'<th {_TH}>Status</th></tr>{"".join(rows)}</table>')
+
+
+def _fail_report(error_type, error_message, airflow_context, results=None, failures=None):
     dag_id = airflow_context["dag"].dag_id if airflow_context else DEFAULT_DAG_ID
     run_id = airflow_context["dag_run"].run_id if airflow_context else "n/a"
+    table = _store_table(results or {}, failures or {}) if failures else ""
     _send_email_safe(
-        f"[ALERT] iSeller Mitra Token Refresh - FAILED - {error_type}",
-        f"iSeller Mitra Token Refresh - FAILED ({error_type})", "#dc3545",
-        f'<p>Variable <code>{VARIABLE_KEY}</code> <strong>tidak berubah</strong> (token lama tetap dipakai sampai '
-        f'umurnya habis, maks 14 hari sejak terakhir di-refresh).</p>'
+        f"[ALERT] iSeller Token Refresh - FAILED - {error_type}",
+        f"iSeller Token Refresh - FAILED ({error_type})", "#dc3545",
+        f'<p>Access token toko yang gagal <strong>tidak berubah</strong> (token lama tetap dipakai sampai umurnya '
+        f'habis, maks 14 hari sejak terakhir di-refresh).</p>{table}'
         f'<div style="background:#f8d7da;border:1px solid #f5c6cb;color:#721c24;padding:15px;border-radius:5px;">'
         f'<pre style="white-space:pre-wrap;font-size:12px;">{html_escape(error_message)}</pre></div>'
         f'<p>Perbaiki lalu trigger manual DAG {dag_id}.</p>')
@@ -86,46 +114,54 @@ def _fail_report(error_type, error_message, airflow_context):
                     dag_id=dag_id, run_id=run_id, executed_at_display=_now_wib().format("YYYY-MM-DD HH:mm:ss") + " WIB")
 
 
+def _refresh_store(store, client, dry_run):
+    """Refresh satu toko. Return tanggal berlaku access token baru (WIB). Gagal -> exception."""
+    access_token, refresh_token, expires_in = validate_token_response(
+        request_new_token(client, get_refresh_token(store)), store["store_url"])
+    valid_until = _now_wib().add(seconds=expires_in).format("YYYY-MM-DD HH:mm") + " WIB"
+    print(f"        Refresh OK, berlaku s/d {valid_until}")
+    save_refresh_token(store, refresh_token, dry_run=dry_run)
+    status = check_access_token(store["store_url"], access_token)
+    if status != 200:
+        raise RuntimeError(f"token baru ditolak getstoreinfo: HTTP {status}")
+    print("        getstoreinfo HTTP 200")
+    save_access_token(store, access_token, dry_run=dry_run)
+    return valid_until
+
+
 def run_all(dry_run=False, airflow_context=None, notify_failure=True):
     print("=" * 65)
-    print("  iSeller Mitra token refresh" + ("  [DRY RUN]" if dry_run else ""))
+    print("  iSeller token refresh" + ("  [DRY RUN]" if dry_run else ""))
     print("=" * 65)
     try:
-        print("  [1/5] Credentials (.env + Variable refresh token)...")
-        creds = get_credentials()
-        print("  [2/5] Refresh token -> access token baru...")
-        access_token, refresh_token, expires_in = validate_token_response(request_new_token(creds))
-        valid_until = _now_wib().add(seconds=expires_in).format("YYYY-MM-DD HH:mm") + " WIB"
-        print(f"        OK, berlaku s/d {valid_until}")
-        print("  [3/5] Simpan refresh token terbaru...")
-        save_refresh_token(refresh_token, dry_run=dry_run)
-        print("  [4/5] Cek access token baru (getstoreinfo)...")
-        status = check_access_token(access_token)
-        if status != 200:
-            raise RuntimeError(f"token baru ditolak getstoreinfo: HTTP {status}")
-        print("        HTTP 200")
-        print(f"  [5/5] Load ke Variable {VARIABLE_KEY}...")
-        save_access_token(access_token, dry_run=dry_run)
+        client = get_client_credentials()
     except MissingCredentialError as e:
         print(f"\n  CREDENTIAL TIDAK ADA: {e}")
         if not dry_run:
             _fail_report("MissingCredentialError", str(e), airflow_context)
         raise _fail_without_retry(f"Pipeline dihentikan: {e}")  # retry tidak akan menolong
-    except Exception as e:
-        print(f"\n  TOKEN REFRESH FAILED: {type(e).__name__}: {e}")
+
+    results, failures = {}, {}
+    for i, (key, store) in enumerate(STORES.items(), 1):
+        print(f"  [{i}/{len(STORES)}] {store['label']}...")
+        try:
+            results[key] = _refresh_store(store, client, dry_run)
+        except Exception as e:
+            failures[key] = f"{type(e).__name__}: {e}"
+            print(f"        GAGAL: {failures[key]}")
+
+    if failures:
+        summary = "; ".join(f"{STORES[k]['label']}: {v}" for k, v in failures.items())
         if not dry_run and notify_failure:
-            _fail_report(type(e).__name__, f"{type(e).__name__}: {e}", airflow_context)
-        raise  # Airflow retry aman: refresh boleh diulang
+            _fail_report(f"{len(failures)} toko gagal", summary, airflow_context, results, failures)
+        raise RuntimeError(f"refresh gagal untuk {len(failures)} toko: {summary}")  # Airflow retry aman
 
     if dry_run:
         print("\n  DRY RUN selesai: Variable tidak ditulis, tidak ada email / Teams.")
     else:
-        rt_note = ("disimpan ke Variable <code>iseller_refresh_token_mitra</code>" if refresh_token
-                   else "tidak dikirim iSeller, Variable tetap")
         _send_email_safe(
-            f"[OK] iSeller Mitra Token Refresh - berlaku s/d {valid_until}",
-            "iSeller Mitra Token Refresh - Completed", "#28a745",
-            f'<p>Variable <code>{VARIABLE_KEY}</code> diperbarui dengan access token baru '
-            f'(cek getstoreinfo: HTTP 200). Berlaku s/d <strong>{valid_until}</strong>.</p>'
-            f'<p>Refresh token terbaru: {rt_note}.</p>')
-    return {"dry_run": dry_run, "valid_until": valid_until}
+            f"[OK] iSeller Token Refresh - {len(results)} toko",
+            "iSeller Token Refresh - Completed", "#28a745",
+            '<p>Access token tiap toko diperbarui (cek getstoreinfo: HTTP 200), refresh token terbaru disimpan ke '
+            'Variable <code>iseller_refresh_token_*</code>.</p>' + _store_table(results, failures))
+    return {"dry_run": dry_run, "valid_until": results}

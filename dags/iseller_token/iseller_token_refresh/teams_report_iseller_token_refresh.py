@@ -1,5 +1,5 @@
 """
-Teams (Power Automate) notification untuk token refresh harian iSeller Mitra: hanya saat gagal.
+Teams (Power Automate) notification untuk token refresh harian iSeller (semua toko): hanya saat gagal.
 
 Mirror fakta yang sama dengan email gagal di etl_orchestrator (tanpa isi token). Best-effort via post_teams_safe.
 """
@@ -20,7 +20,7 @@ from common.teams_powerautomate_report import (
 
 logger = logging.getLogger(__name__)
 
-CARD_TITLE = "iSeller Mitra — Token refresh harian"
+CARD_TITLE = "iSeller — Token refresh harian"
 
 
 def post_teams_safe(label: str, fn: Callable[..., None], **kwargs: Any) -> None:
@@ -42,7 +42,7 @@ def send_teams_token_refresh_failed(
 ) -> None:
     url = webhook_url or resolve_power_automate_webhook_url()
     if not url:
-        logger.warning("Teams Mitra token refresh: no webhook; skip.")
+        logger.warning("Teams iSeller token refresh: no webhook; skip.")
         return
     body = [
         text_block(CARD_TITLE, weight="Bolder", size="Large"),
@@ -53,7 +53,7 @@ def send_teams_token_refresh_failed(
             "spacing": "Medium",
             "items": [
                 text_block(f"Refresh gagal — {error_type}", weight="Bolder"),
-                text_block("Variable access_token_mitra tidak berubah (token lama dipakai sampai umurnya habis).",
+                text_block("Access token toko yang gagal tidak berubah (token lama dipakai sampai umurnya habis).",
                            is_subtle=True, spacing="Small"),
                 text_block((error_message or "")[:600], is_subtle=True, spacing="Small"),
             ],
