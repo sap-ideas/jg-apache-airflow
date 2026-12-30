@@ -218,10 +218,12 @@ def _process_api_data(data, order_id_list, df_products):
         (df_merged['transactions_payment_type_name'] == 'Grab Dine Out'),
         (df_merged['transactions_payment_type_name'] == 'Tokopedia Go'),
         (df_merged['transactions_payment_type_name'] == 'QPON'),
+        (df_merged['transactions_payment_type_name'] == 'B2B'),
     ]
-    values = ['Go Food', 'Grab Food', 'Shopee Food', 'Jiwa+', 'Grab Dine Out', 'Tokopedia Go', 'Qpon']
+    values = ['Go Food', 'Grab Food', 'Shopee Food', 'Jiwa+', 'Grab Dine Out', 'Tokopedia Go', 'Qpon', 'B2B']
     df_merged['sales_type'] = np.select(conditions, values, default='Walk In')
-    df_merged.loc[df_merged['is_sjw'] == True, 'sales_type'] = 'Sejuta Jiwa'
+    # B2B tetap B2B walaupun ordernya berisi produk Sejuta Jiwa
+    df_merged.loc[(df_merged['is_sjw'] == True) & (df_merged['sales_type'] != 'B2B'), 'sales_type'] = 'Sejuta Jiwa'
 
     # Split payment / transaksi hantu: nominal header dibagi per porsi pembayaran, details hanya ke 1 transaksi sale
     # (lihat plugins/common/iseller_split_payment.py).
